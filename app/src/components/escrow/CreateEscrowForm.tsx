@@ -107,7 +107,7 @@ export const CreateEscrowForm = () => {
             value={recipient}
             onChange={(e) => setRecipient(e.target.value)}
             placeholder="Enter recipient's wallet address"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder-gray-400"
             disabled={isSubmitting || isLoading}
           />
         </div>
@@ -121,7 +121,7 @@ export const CreateEscrowForm = () => {
             value={tokenMint}
             onChange={(e) => setTokenMint(e.target.value)}
             placeholder="Enter token mint address"
-            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+            className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder-gray-400"
             disabled={isSubmitting || isLoading}
           />
         </div>
@@ -166,7 +166,7 @@ export const CreateEscrowForm = () => {
                       min="0"
                       value={milestone.amount}
                       onChange={(e) => handleMilestoneChange(index, 'amount', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder-gray-400"
                       disabled={isSubmitting || isLoading}
                       required
                     />
@@ -180,7 +180,7 @@ export const CreateEscrowForm = () => {
                       type="datetime-local"
                       value={milestone.deadline}
                       onChange={(e) => handleMilestoneChange(index, 'deadline', e.target.value)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder-gray-400"
                       disabled={isSubmitting || isLoading}
                       required
                     />
@@ -195,7 +195,7 @@ export const CreateEscrowForm = () => {
                     value={milestone.description}
                     onChange={(e) => handleMilestoneChange(index, 'description', e.target.value)}
                     placeholder="Describe what needs to be completed for this milestone"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-900 placeholder-gray-400"
                     rows={2}
                     disabled={isSubmitting || isLoading}
                     required
