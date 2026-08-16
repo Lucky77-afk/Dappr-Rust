@@ -1,6 +1,6 @@
-import { Program, web3, BN } from '@project-serum/anchor';
+import { Program, web3, BN } from '@coral-xyz/anchor';
 import { PublicKey, Connection, Keypair, SystemProgram, SYSVAR_RENT_PUBKEY } from '@solana/web3.js';
-import { Token, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { TOKEN_PROGRAM_ID, getAssociatedTokenAddress } from '@solana/spl-token';
 import { Dappr } from './dappr';
 import { DapprClient } from './index';
 import { Escrow, Milestone, Multisig } from './types';
@@ -9,6 +9,20 @@ import { Escrow, Milestone, Multisig } from './types';
 export const ESCROW_PDA_SEED = 'escrow';
 export const MILESTONE_PDA_SEED = 'milestone';
 export const MULTISIG_PDA_SEED = 'multisig';
+
+type TypedAccountNamespace = {
+  escrow: {
+    fetch(address: PublicKey): Promise<Escrow>;
+    subscribe(address: PublicKey, commitment: string, callback: (account: Escrow) => void): number;
+  };
+  milestone: {
+    fetch(address: PublicKey): Promise<Milestone>;
+    all(filters?: unknown[]): Promise<{ publicKey: PublicKey; account: Milestone }[]>;
+  };
+  multisig: {
+    fetch(address: PublicKey): Promise<Multisig>;
+  };
+};
 
 export class EscrowClient {
   private program: Program<Dappr>;
@@ -19,6 +33,17 @@ export class EscrowClient {
     this.program = dapprClient['program'];
     this.connection = dapprClient['provider'].connection;
     this.wallet = dapprClient['provider'].wallet;
+  }
+
+  // Anchor 0.29's IDL account-namespace *types* key off the exact PascalCase
+  // `name` declared in the IDL (e.g. "Escrow"), but the runtime namespace
+  // camelCases it (see @coral-xyz/anchor's account.js: `camelcase(idlAccount.name)`),
+  // so `program.account.escrow` resolves correctly at runtime even though
+  // this Anchor version's types don't know about the camelCased key. This
+  // narrow cast bridges that gap without losing type safety on the accessors
+  // actually used below.
+  private get accounts(): TypedAccountNamespace {
+    return this.program.account as unknown as TypedAccountNamespace;
   }
 
   /**
@@ -63,14 +88,19 @@ export class EscrowClient {
   }
 
   /**
-   * Initialize a new escrow
+   * Initialize a new escrow. `escrowTokenAccount` is a fresh (non-PDA)
+   * token account owned by the escrow PDA, per the `token::mint`/
+   * `token::authority` init constraint in InitializeEscrow -- it needs its
+   * own keypair to sign for its own creation.
    */
   async initializeEscrow(
     recipient: PublicKey,
+    tokenMint: PublicKey,
     milestonesCount: number
   ): Promise<{ escrow: PublicKey; tx: string }> {
     const [escrow, bump] = await this.getEscrowPDA(this.wallet.publicKey, recipient);
-    
+    const escrowTokenAccount = Keypair.generate();
+
     const tx = await this.program.rpc.initializeEscrow(
       bump,
       milestonesCount,
@@ -78,10 +108,14 @@ export class EscrowClient {
         accounts: {
           creator: this.wallet.publicKey,
           recipient,
+          tokenMint,
           escrow,
+          escrowTokenAccount: escrowTokenAccount.publicKey,
           systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
           rent: SYSVAR_RENT_PUBKEY,
         },
+        signers: [escrowTokenAccount],
       }
     );
 
@@ -98,8 +132,9 @@ export class EscrowClient {
     deadline: number
   ): Promise<{ milestone: PublicKey; tx: string }> {
     const [milestone, bump] = await this.getMilestonePDA(escrow, milestoneIndex);
-    
+
     const tx = await this.program.rpc.addMilestone(
+      milestoneIndex,
       bump,
       new BN(amount),
       new BN(deadline),
@@ -125,20 +160,9 @@ export class EscrowClient {
     amount: number
   ): Promise<string> {
     // Get or create token accounts
-    const creatorTokenAccount = await Token.getAssociatedTokenAddress(
-      ASSOCIATED_TOKEN_PROGRAM_ID,
-      TOKEN_PROGRAM_ID,
-      tokenMint,
-      this.wallet.publicKey
-    );
+    const creatorTokenAccount = await getAssociatedTokenAddress(tokenMint, this.wallet.publicKey);
 
-    const escrowTokenAccount = await Token.getAssociatedTokenAddress(
-      ASSOCIATED_TOKEN_PROGRAM_ID,
-      TOKEN_PROGRAM_ID,
-      tokenMint,
-      escrow,
-      true
-    );
+    const escrowTokenAccount = await getAssociatedTokenAddress(tokenMint, escrow, true);
 
     const tx = await this.program.rpc.fundEscrow(
       new BN(amount),
@@ -191,21 +215,9 @@ export class EscrowClient {
     const [milestone] = await this.getMilestonePDA(escrow, milestoneIndex);
     
     // Get or create token accounts
-    const escrowTokenAccount = await Token.getAssociatedTokenAddress(
-      ASSOCIATED_TOKEN_PROGRAM_ID,
-      TOKEN_PROGRAM_ID,
-      tokenMint,
-      escrow,
-      true
-    );
+    const escrowTokenAccount = await getAssociatedTokenAddress(tokenMint, escrow, true);
 
-    const recipientTokenAccount = await Token.getAssociatedTokenAddress(
-      ASSOCIATED_TOKEN_PROGRAM_ID,
-      TOKEN_PROGRAM_ID,
-      tokenMint,
-      recipient,
-      true
-    );
+    const recipientTokenAccount = await getAssociatedTokenAddress(tokenMint, recipient, true);
 
     const tx = await this.program.rpc.releaseFunds({
       accounts: {
@@ -252,18 +264,30 @@ export class EscrowClient {
   }
 
   /**
-   * Sign an emergency withdrawal
+   * Sign an emergency withdrawal. If this signature reaches the multisig
+   * threshold, the remaining escrow balance is transferred back to the creator.
    */
   async signEmergencyWithdrawal(
-    escrow: PublicKey
+    escrow: PublicKey,
+    creator: PublicKey,
+    tokenMint: PublicKey
   ): Promise<string> {
     const [multisig] = await this.getMultisigPDA(escrow);
-    
+
+    const escrowTokenAccount = await getAssociatedTokenAddress(tokenMint, escrow, true);
+
+    const creatorTokenAccount = await getAssociatedTokenAddress(tokenMint, creator, true);
+
     const tx = await this.program.rpc.signEmergencyWithdrawal({
       accounts: {
         signer: this.wallet.publicKey,
         escrow,
+        creator,
         multisig,
+        escrowTokenAccount,
+        creatorTokenAccount,
+        tokenMint,
+        tokenProgram: TOKEN_PROGRAM_ID,
       },
     });
 
@@ -274,21 +298,21 @@ export class EscrowClient {
    * Fetch escrow account data
    */
   async getEscrow(escrow: PublicKey): Promise<Escrow> {
-    return this.program.account.escrow.fetch(escrow);
+    return this.accounts.escrow.fetch(escrow);
   }
 
   /**
    * Fetch milestone account data
    */
   async getMilestone(milestone: PublicKey): Promise<Milestone> {
-    return this.program.account.milestone.fetch(milestone);
+    return this.accounts.milestone.fetch(milestone);
   }
 
   /**
    * Fetch multisig account data
    */
   async getMultisig(multisig: PublicKey): Promise<Multisig> {
-    return this.program.account.multisig.fetch(multisig);
+    return this.accounts.multisig.fetch(multisig);
   }
 
   /**
@@ -298,7 +322,7 @@ export class EscrowClient {
     escrow: PublicKey,
     callback: (escrow: Escrow) => void
   ): number {
-    return this.program.account.escrow.subscribe(escrow, 'processed', callback);
+    return this.accounts.escrow.subscribe(escrow, 'processed', callback);
   }
 
   /**
@@ -319,8 +343,8 @@ export class EscrowClient {
       },
     };
 
-    const milestones = await this.program.account.milestone.all([filter]);
-    return milestones.map(m => m.account);
+    const milestones = await this.accounts.milestone.all([filter]);
+    return milestones.map((m: { account: Milestone }) => m.account);
   }
 }
 

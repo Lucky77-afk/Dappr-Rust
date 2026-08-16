@@ -1,7 +1,5 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{self, Token, TokenAccount, Transfer};
-use crate::constants::*;
-use std::convert::TryInto;
 
 // Constants
 pub const ESCROW_PDA_SEED: &[u8] = b"escrow";
@@ -198,8 +196,9 @@ pub struct FundEscrow<'info> {
 
 #[derive(Accounts)]
 pub struct CompleteMilestone<'info> {
+    #[account(constraint = verifier.key() == escrow.recipient @ EscrowError::InvalidSigner)]
     pub verifier: Signer<'info>,
-    
+
     #[account(mut)]
     pub escrow: Account<'info, Escrow>,
     
@@ -214,9 +213,9 @@ pub struct CompleteMilestone<'info> {
 
 #[derive(Accounts)]
 pub struct ReleaseFunds<'info> {
-    #[account(mut)]
+    #[account(constraint = releaser.key() == escrow.creator @ EscrowError::InvalidSigner)]
     pub releaser: Signer<'info>,
-    
+
     #[account(
         mut,
         has_one = recipient,
@@ -251,6 +250,7 @@ pub struct ReleaseFunds<'info> {
 
 #[derive(Accounts)]
 pub struct InitiateEmergencyWithdrawal<'info> {
+    #[account(mut)]
     pub requester: Signer<'info>,
     
     #[account(
@@ -277,15 +277,36 @@ pub struct InitiateEmergencyWithdrawal<'info> {
 #[derive(Accounts)]
 pub struct SignEmergencyWithdrawal<'info> {
     pub signer: Signer<'info>,
-    
-    #[account(mut)]
+
+    #[account(mut, has_one = creator)]
     pub escrow: Account<'info, Escrow>,
-    
+
+    /// CHECK: The creator of the escrow, validated via `has_one` on escrow
+    #[account(mut)]
+    pub creator: UncheckedAccount<'info>,
+
     #[account(
         mut,
         has_one = escrow,
     )]
     pub multisig: Account<'info, Multisig>,
+
+    #[account(
+        mut,
+        associated_token::mint = token_mint,
+        associated_token::authority = escrow,
+    )]
+    pub escrow_token_account: Account<'info, TokenAccount>,
+
+    #[account(
+        mut,
+        associated_token::mint = token_mint,
+        associated_token::authority = creator,
+    )]
+    pub creator_token_account: Account<'info, TokenAccount>,
+
+    pub token_mint: Account<'info, token::Mint>,
+    pub token_program: Program<'info, Token>,
 }
 
 // Implementation of the escrow program
@@ -324,18 +345,19 @@ impl<'info> InitializeEscrow<'info> {
 impl<'info> AddMilestone<'info> {
     pub fn add_milestone(
         &mut self,
+        milestone_index: u8,
         bump: u8,
         amount: u64,
         deadline: i64,
     ) -> Result<()> {
         require!(self.escrow.is_active, EscrowError::EscrowNotActive);
         require!(
-            self.milestone.index < self.escrow.milestones_count,
+            milestone_index < self.escrow.milestones_count,
             EscrowError::InvalidMilestoneIndex
         );
-        
+
         self.milestone.escrow = self.escrow.key();
-        self.milestone.index = self.escrow.current_milestone;
+        self.milestone.index = milestone_index;
         self.milestone.amount = amount;
         self.milestone.deadline = deadline;
         self.milestone.completed = false;
@@ -365,10 +387,7 @@ impl<'info> FundEscrow<'info> {
         let cpi_program = self.token_program.to_account_info();
         let cpi_ctx = CpiContext::new(cpi_program, cpi_accounts);
         token::transfer(cpi_ctx, amount)?;
-        
-        self.escrow.total_amount = self.escrow.total_amount.checked_add(amount)
-            .ok_or(EscrowError::InsufficientFunds)?;
-            
+
         Ok(())
     }
 }
@@ -410,16 +429,6 @@ impl<'info> ReleaseFunds<'info> {
         );
         require!(self.milestone.completed, EscrowError::MilestoneNotCompleted);
         require!(self.milestone.verified, EscrowError::MilestoneNotCompleted);
-        
-        let clock = Clock::get()?;
-        
-        // Verify deadline has passed if milestone is not verified
-        if !self.milestone.verified {
-            require!(
-                clock.unix_timestamp >= self.milestone.deadline,
-                EscrowError::DeadlineNotReached
-            );
-        }
         
         // Transfer tokens from escrow to recipient
         let transfer_amount = self.milestone.amount;
@@ -513,15 +522,36 @@ impl<'info> SignEmergencyWithdrawal<'info> {
         );
         
         self.multisig.signed_by.push(self.signer.key());
-        
+
         // Check if we have enough signatures
         if (self.multisig.signed_by.len() as u8) >= self.multisig.threshold {
             self.multisig.executed = true;
             self.escrow.is_active = false;
-            // In a real implementation, you would transfer remaining funds back to creator
-            // This is simplified for the example
+
+            let remaining = self.escrow_token_account.amount;
+            if remaining > 0 {
+                let seeds = &[
+                    ESCROW_PDA_SEED,
+                    self.escrow.creator.as_ref(),
+                    self.escrow.recipient.as_ref(),
+                    &[self.escrow.bump],
+                ];
+                let signer = &[&seeds[..]];
+
+                let cpi_accounts = Transfer {
+                    from: self.escrow_token_account.to_account_info(),
+                    to: self.creator_token_account.to_account_info(),
+                    authority: self.escrow.to_account_info(),
+                };
+                let cpi_ctx = CpiContext::new_with_signer(
+                    self.token_program.to_account_info(),
+                    cpi_accounts,
+                    signer,
+                );
+                token::transfer(cpi_ctx, remaining)?;
+            }
         }
-        
+
         Ok(())
     }
 }

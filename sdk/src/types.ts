@@ -94,62 +94,56 @@ export function isTokensBurnedEvent(event: DapprEvent): event is TokensBurnedEve
 }
 
 // Escrow Types
-export enum EscrowStatus {
-  Initialized = 'initialized',
-  Funded = 'funded',
-  Completed = 'completed',
-  Cancelled = 'cancelled',
-  Disputed = 'disputed'
-}
-
-export enum MilestoneStatus {
-  Pending = 'pending',
-  Completed = 'completed',
-  Paid = 'paid',
-  Failed = 'failed'
-}
+//
+// These mirror the on-chain account layouts in programs/dappr/src/escrow.rs
+// exactly (field-for-field, Anchor-camelCased) -- there is no separate status
+// enum on-chain, so status is derived client-side from isActive/completed/etc.
 
 export interface Milestone {
+  escrow: PublicKey;
   index: number;
   amount: BN;
   deadline: BN;
-  status: MilestoneStatus;
-  completedAt: BN | null;
-  paidAt: BN | null;
+  completed: boolean;
+  verified: boolean;
+  verifiedAt: BN | null;
+  verifiedBy: PublicKey | null;
+  bump: number;
 }
 
 export interface Multisig {
   escrow: PublicKey;
   signers: PublicKey[];
-  signatures: boolean[];
   threshold: number;
-  createdAt: BN;
+  signedBy: PublicKey[];
   executed: boolean;
+  bump: number;
 }
 
 export interface Escrow {
   creator: PublicKey;
   recipient: PublicKey;
   tokenMint: PublicKey;
-  tokenAccount: PublicKey;
   totalAmount: BN;
   releasedAmount: BN;
   milestonesCount: number;
-  status: EscrowStatus;
+  currentMilestone: number;
+  isActive: boolean;
   createdAt: BN;
-  updatedAt: BN;
+  bump: number;
 }
 
 // Escrow Events
+//
+// These mirror the #[event] structs actually emitted in escrow.rs. The
+// program does not emit separate MilestoneAdded/EscrowFunded/
+// EmergencyWithdrawalSigned/EmergencyWithdrawalExecuted events, so those
+// are intentionally not modeled here.
 export enum EscrowEventType {
   EscrowCreated = 'EscrowCreated',
-  MilestoneAdded = 'MilestoneAdded',
-  EscrowFunded = 'EscrowFunded',
   MilestoneCompleted = 'MilestoneCompleted',
   FundsReleased = 'FundsReleased',
-  EmergencyWithdrawalInitiated = 'EmergencyWithdrawalInitiated',
-  EmergencyWithdrawalSigned = 'EmergencyWithdrawalSigned',
-  EmergencyWithdrawalExecuted = 'EmergencyWithdrawalExecuted',
+  EmergencyWithdrawalRequested = 'EmergencyWithdrawalRequested',
 }
 
 export interface EscrowCreatedEvent {
@@ -157,72 +151,37 @@ export interface EscrowCreatedEvent {
   escrow: PublicKey;
   creator: PublicKey;
   recipient: PublicKey;
-  tokenMint: PublicKey;
-  totalAmount: BN;
-}
-
-export interface MilestoneAddedEvent {
-  type: EscrowEventType.MilestoneAdded;
-  escrow: PublicKey;
-  milestoneIndex: number;
-  amount: BN;
-  deadline: BN;
-}
-
-export interface EscrowFundedEvent {
-  type: EscrowEventType.EscrowFunded;
-  escrow: PublicKey;
-  funder: PublicKey;
   amount: BN;
 }
 
 export interface MilestoneCompletedEvent {
   type: EscrowEventType.MilestoneCompleted;
   escrow: PublicKey;
+  milestone: PublicKey;
   milestoneIndex: number;
-  completedBy: PublicKey;
+  amount: BN;
 }
 
 export interface FundsReleasedEvent {
   type: EscrowEventType.FundsReleased;
   escrow: PublicKey;
-  milestoneIndex: number;
+  milestone: PublicKey;
   amount: BN;
   recipient: PublicKey;
 }
 
-export interface EmergencyWithdrawalInitiatedEvent {
-  type: EscrowEventType.EmergencyWithdrawalInitiated;
+export interface EmergencyWithdrawalRequestedEvent {
+  type: EscrowEventType.EmergencyWithdrawalRequested;
   escrow: PublicKey;
-  initiator: PublicKey;
-  signers: PublicKey[];
-  threshold: number;
-}
-
-export interface EmergencyWithdrawalSignedEvent {
-  type: EscrowEventType.EmergencyWithdrawalSigned;
-  escrow: PublicKey;
-  signer: PublicKey;
-  signatures: boolean[];
-}
-
-export interface EmergencyWithdrawalExecutedEvent {
-  type: EscrowEventType.EmergencyWithdrawalExecuted;
-  escrow: PublicKey;
-  executor: PublicKey;
+  requester: PublicKey;
   amount: BN;
-  recipient: PublicKey;
 }
 
-export type EscrowEvent = 
+export type EscrowEvent =
   | EscrowCreatedEvent
-  | MilestoneAddedEvent
-  | EscrowFundedEvent
   | MilestoneCompletedEvent
   | FundsReleasedEvent
-  | EmergencyWithdrawalInitiatedEvent
-  | EmergencyWithdrawalSignedEvent
-  | EmergencyWithdrawalExecutedEvent;
+  | EmergencyWithdrawalRequestedEvent;
 
 // Escrow Error Types
 export class EscrowError extends DapprError {
@@ -272,14 +231,6 @@ export function isEscrowCreatedEvent(event: EscrowEvent): event is EscrowCreated
   return event.type === EscrowEventType.EscrowCreated;
 }
 
-export function isMilestoneAddedEvent(event: EscrowEvent): event is MilestoneAddedEvent {
-  return event.type === EscrowEventType.MilestoneAdded;
-}
-
-export function isEscrowFundedEvent(event: EscrowEvent): event is EscrowFundedEvent {
-  return event.type === EscrowEventType.EscrowFunded;
-}
-
 export function isMilestoneCompletedEvent(event: EscrowEvent): event is MilestoneCompletedEvent {
   return event.type === EscrowEventType.MilestoneCompleted;
 }
@@ -288,14 +239,6 @@ export function isFundsReleasedEvent(event: EscrowEvent): event is FundsReleased
   return event.type === EscrowEventType.FundsReleased;
 }
 
-export function isEmergencyWithdrawalInitiatedEvent(event: EscrowEvent): event is EmergencyWithdrawalInitiatedEvent {
-  return event.type === EscrowEventType.EmergencyWithdrawalInitiated;
-}
-
-export function isEmergencyWithdrawalSignedEvent(event: EscrowEvent): event is EmergencyWithdrawalSignedEvent {
-  return event.type === EscrowEventType.EmergencyWithdrawalSigned;
-}
-
-export function isEmergencyWithdrawalExecutedEvent(event: EscrowEvent): event is EmergencyWithdrawalExecutedEvent {
-  return event.type === EscrowEventType.EmergencyWithdrawalExecuted;
+export function isEmergencyWithdrawalRequestedEvent(event: EscrowEvent): event is EmergencyWithdrawalRequestedEvent {
+  return event.type === EscrowEventType.EmergencyWithdrawalRequested;
 }

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { PublicKey } from '@solana/web3.js';
 import { useEscrow } from '../../hooks/useEscrow';
 import { useWallet } from '@solana/wallet-adapter-react';
-import { formatDistanceToNow, format } from 'date-fns';
+import { format } from 'date-fns';
 
 interface EscrowDetailsProps {
   escrowAddress: string;
@@ -12,7 +12,16 @@ interface EscrowDetailsProps {
 
 export const EscrowDetails = ({ escrowAddress, tokenMint, onBack }: EscrowDetailsProps) => {
   const { publicKey } = useWallet();
-  const { getEscrow, completeMilestone, releaseFunds, isLoading } = useEscrow();
+  const {
+    getEscrow,
+    getMilestone,
+    getMilestonePDA,
+    completeMilestone,
+    releaseFunds,
+    initiateEmergencyWithdrawal,
+    signEmergencyWithdrawal,
+    isLoading,
+  } = useEscrow();
   
   const [escrow, setEscrow] = useState<any>(null);
   const [milestones, setMilestones] = useState<any[]>([]);
@@ -32,25 +41,21 @@ export const EscrowDetails = ({ escrowAddress, tokenMint, onBack }: EscrowDetail
       // Fetch all milestones
       const milestonePromises = [];
       for (let i = 0; i < escrowData.milestonesCount; i++) {
-        const [milestonePDA] = await window.dappr.escrow.getMilestonePDA(
-          new PublicKey(escrowAddress),
-          i
-        );
-        milestonePromises.push(milestonePDA);
+        milestonePromises.push(getMilestonePDA(escrowAddress, i));
       }
-      
+
       const milestoneAddresses = await Promise.all(milestonePromises);
       const milestonesData = await Promise.all(
         milestoneAddresses.map(addr => getMilestone(addr.toString()))
       );
-      
+
       setMilestones(milestonesData);
     } catch (error) {
       console.error('Failed to fetch escrow data:', error);
     } finally {
       setIsRefreshing(false);
     }
-  }, [escrowAddress, getEscrow]);
+  }, [escrowAddress, getEscrow, getMilestone, getMilestonePDA]);
 
   useEffect(() => {
     fetchEscrowData();
@@ -112,7 +117,7 @@ export const EscrowDetails = ({ escrowAddress, tokenMint, onBack }: EscrowDetail
     if (!confirm('Are you sure you want to sign this emergency withdrawal?')) return;
     
     try {
-      await signEmergencyWithdrawal(escrowAddress);
+      await signEmergencyWithdrawal(escrowAddress, escrow.creator, tokenMint);
       alert('Successfully signed the emergency withdrawal');
     } catch (error) {
       console.error('Failed to sign emergency withdrawal:', error);
@@ -170,7 +175,7 @@ export const EscrowDetails = ({ escrowAddress, tokenMint, onBack }: EscrowDetail
       <div className="mb-6">
         <div className="flex flex-wrap gap-4 mb-4">
           <div className="px-3 py-1 bg-blue-100 text-blue-800 text-sm rounded-full">
-            {escrow.status}
+            {escrow.isActive ? 'Active' : 'Completed'}
           </div>
           <div className="text-sm text-gray-500">
             Created: {new Date(escrow.createdAt).toLocaleDateString()}
@@ -249,85 +254,84 @@ export const EscrowDetails = ({ escrowAddress, tokenMint, onBack }: EscrowDetail
             <p className="font-mono text-sm break-all">{escrow.tokenMint}</p>
           </div>
           <div>
-            <h3 className="text-sm font-medium text-gray-500">Token Account</h3>
-            <p className="font-mono text-sm break-all">{escrow.tokenAccount}</p>
-          </div>
-          <div>
             <h3 className="text-sm font-medium text-gray-500">Created At</h3>
             <p>{new Date(escrow.createdAt).toLocaleString()}</p>
           </div>
           <div>
-            <h3 className="text-sm font-medium text-gray-500">Last Updated</h3>
-            <p>{formatDistanceToNow(new Date(escrow.updatedAt), { addSuffix: true })}</p>
+            <h3 className="text-sm font-medium text-gray-500">Milestones Completed</h3>
+            <p>{escrow.currentMilestone} of {escrow.milestonesCount}</p>
           </div>
         </div>
       )}
       
       {activeTab === 'milestones' && (
         <div className="space-y-6">
-          {milestones.map((milestone, index) => (
-            <div
-              key={index}
-              className={`p-4 rounded-lg border ${
-                milestone.completedAt
-                  ? milestone.paidAt
-                    ? 'border-green-200 bg-green-50'
-                    : 'border-yellow-200 bg-yellow-50'
-                  : 'border-gray-200'
-              }`}
-            >
-              <div className="flex justify-between items-start">
-                <div>
-                  <h3 className="font-medium">Milestone {index + 1}</h3>
-                  <p className="text-sm text-gray-600 mt-1">
-                    {(milestone.amount / 1_000_000).toFixed(6)} DAPPR • Due:{' '}
-                    {format(new Date(milestone.deadline), 'MMM d, yyyy')}
-                  </p>
-                  {milestone.description && (
-                    <p className="mt-2 text-sm text-gray-700">{milestone.description}</p>
-                  )}
+          {milestones.map((milestone, index) => {
+            // Milestones release strictly in order, so a milestone is "paid"
+            // once the escrow's current_milestone has advanced past it.
+            const isPaid = index < escrow.currentMilestone;
+
+            return (
+              <div
+                key={index}
+                className={`p-4 rounded-lg border ${
+                  milestone.completed
+                    ? isPaid
+                      ? 'border-green-200 bg-green-50'
+                      : 'border-yellow-200 bg-yellow-50'
+                    : 'border-gray-200'
+                }`}
+              >
+                <div className="flex justify-between items-start">
+                  <div>
+                    <h3 className="font-medium">Milestone {index + 1}</h3>
+                    <p className="text-sm text-gray-600 mt-1">
+                      {(milestone.amount / 1_000_000).toFixed(6)} DAPPR • Due:{' '}
+                      {format(new Date(milestone.deadline), 'MMM d, yyyy')}
+                    </p>
+                  </div>
+                  <div className="flex flex-col items-end space-y-2">
+                    {milestone.completed ? (
+                      <span className="px-2 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full">
+                        Completed
+                      </span>
+                    ) : (
+                      <span className="px-2 py-1 text-xs font-medium text-yellow-800 bg-yellow-100 rounded-full">
+                        Pending
+                      </span>
+                    )}
+                    {isPaid && (
+                      <span className="px-2 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full">
+                        Paid
+                      </span>
+                    )}
+                  </div>
                 </div>
-                <div className="flex flex-col items-end space-y-2">
-                  {milestone.completedAt ? (
-                    <span className="px-2 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full">
-                      Completed
-                    </span>
-                  ) : (
-                    <span className="px-2 py-1 text-xs font-medium text-yellow-800 bg-yellow-100 rounded-full">
-                      Pending
-                    </span>
+
+                <div className="mt-4 pt-4 border-t border-gray-100 flex justify-end space-x-2">
+                  {isRecipient && !milestone.completed && (
+                    <button
+                      onClick={() => handleCompleteMilestone(index)}
+                      disabled={isLoading}
+                      className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 disabled:opacity-50"
+                    >
+                      Mark as Complete
+                    </button>
                   )}
-                  {milestone.paidAt && (
-                    <span className="px-2 py-1 text-xs font-medium text-green-800 bg-green-100 rounded-full">
-                      Paid on {format(new Date(milestone.paidAt), 'MMM d, yyyy')}
-                    </span>
+
+                  {isCreator && milestone.completed && !isPaid && (
+                    <button
+                      onClick={() => handleReleaseFunds(index)}
+                      disabled={isLoading}
+                      className="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
+                    >
+                      Release Funds
+                    </button>
                   )}
                 </div>
               </div>
-              
-              <div className="mt-4 pt-4 border-t border-gray-100 flex justify-end space-x-2">
-                {isRecipient && !milestone.completedAt && (
-                  <button
-                    onClick={() => handleCompleteMilestone(index)}
-                    disabled={isLoading}
-                    className="px-3 py-1 text-sm bg-green-500 text-white rounded hover:bg-green-600 disabled:opacity-50"
-                  >
-                    Mark as Complete
-                  </button>
-                )}
-                
-                {isCreator && milestone.completedAt && !milestone.paidAt && (
-                  <button
-                    onClick={() => handleReleaseFunds(index)}
-                    disabled={isLoading}
-                    className="px-3 py-1 text-sm bg-blue-500 text-white rounded hover:bg-blue-600 disabled:opacity-50"
-                  >
-                    Release Funds
-                  </button>
-                )}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
       

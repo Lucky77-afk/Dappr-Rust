@@ -1,11 +1,16 @@
 import { assert } from 'chai';
 import { Keypair, Connection, LAMPORTS_PER_SOL, PublicKey } from '@solana/web3.js';
-import { Token, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import {
+  createAssociatedTokenAccount,
+  createMint,
+  getAccount,
+  getAssociatedTokenAddress,
+  mintTo,
+} from '@solana/spl-token';
 import { DapprClient } from '../src';
-import { EscrowStatus, MilestoneStatus } from '../src/types';
 import { EscrowClient } from '../src/escrow';
-import { Provider, Program, web3, AnchorProvider } from '@project-serum/anchor';
-import * as anchor from '@project-serum/anchor';
+import { AnchorProvider } from '@coral-xyz/anchor';
+import * as anchor from '@coral-xyz/anchor';
 
 // Test configuration
 const provider = anchor.AnchorProvider.env();
@@ -52,25 +57,26 @@ describe('Escrow', () => {
     await airdropSol(provider.connection, signer3, 10);
 
     // Create a test token mint
-    const token = await Token.createMint(
+    tokenMint = await createMint(
       provider.connection,
       creator,
       creator.publicKey,
       null,
-      6, // DAPPR_USD has 6 decimals
-      TOKEN_PROGRAM_ID
+      6 // DAPPR_USD has 6 decimals
     );
-    tokenMint = token.publicKey;
 
     // Create token accounts
-    creatorTokenAccount = await token.createAssociatedTokenAccount(creator.publicKey);
-    recipientTokenAccount = await token.createAssociatedTokenAccount(recipient.publicKey);
+    creatorTokenAccount = await createAssociatedTokenAccount(provider.connection, creator, tokenMint, creator.publicKey);
+    recipientTokenAccount = await createAssociatedTokenAccount(provider.connection, creator, tokenMint, recipient.publicKey);
 
     // Mint some test tokens to the creator
-    await token.mintTo(creatorTokenAccount, creator.publicKey, [], 1_000_000_000); // 1000 tokens with 6 decimals
+    await mintTo(provider.connection, creator, tokenMint, creatorTokenAccount, creator, 1_000_000_000); // 1000 tokens with 6 decimals
 
-    // Initialize Dappr client
-    dapprClient = new DapprClient(provider);
+    // Initialize Dappr client, using `creator` as the connected wallet so
+    // escrow.creator on-chain actually matches the `creator` keypair used
+    // for airdrops/token setup above.
+    const creatorProvider = new AnchorProvider(provider.connection, new anchor.Wallet(creator), {});
+    dapprClient = new DapprClient(creatorProvider);
     escrowClient = dapprClient.escrow;
   });
 
@@ -79,6 +85,7 @@ describe('Escrow', () => {
       // Initialize escrow
       const { escrow: escrowPubkey, tx } = await escrowClient.initializeEscrow(
         recipient.publicKey,
+        tokenMint,
         3 // 3 milestones
       );
       
@@ -90,7 +97,7 @@ describe('Escrow', () => {
       assert.ok(escrowAccount.creator.equals(creator.publicKey), 'Creator should be set');
       assert.ok(escrowAccount.recipient.equals(recipient.publicKey), 'Recipient should be set');
       assert.equal(escrowAccount.milestonesCount, 3, 'Should have 3 milestones');
-      assert.equal(escrowAccount.status, EscrowStatus.Initialized, 'Status should be Initialized');
+      assert.equal(escrowAccount.isActive, true, 'Escrow should be active');
       assert.equal(escrowAccount.totalAmount.toNumber(), 0, 'Initial total amount should be 0');
     });
 
@@ -119,42 +126,31 @@ describe('Escrow', () => {
         assert.equal(milestoneAccount.index, i, `Milestone ${i} index should match`);
         assert.equal(milestoneAccount.amount.toNumber(), amount, `Milestone ${i} amount should match`);
         assert.equal(milestoneAccount.deadline.toNumber(), deadline, `Milestone ${i} deadline should match`);
-        assert.equal(milestoneAccount.status, MilestoneStatus.Pending, `Milestone ${i} status should be Pending`);
+        assert.equal(milestoneAccount.completed, false, `Milestone ${i} should not be completed yet`);
+        assert.equal(milestoneAccount.verified, false, `Milestone ${i} should not be verified yet`);
       }
     });
 
     it('should fund the escrow', async () => {
       // Get escrow token account
-      const escrowTokenAccount = await Token.getAssociatedTokenAddress(
-        ASSOCIATED_TOKEN_PROGRAM_ID,
-        TOKEN_PROGRAM_ID,
-        tokenMint,
-        escrow,
-        true
-      );
-      
+      const escrowTokenAccount = await getAssociatedTokenAddress(tokenMint, escrow, true);
+
       // Fund escrow with 0.6 tokens (100k + 200k + 300k = 600k lamports)
       const tx = await escrowClient.fundEscrow(
         escrow,
         tokenMint,
         600_000 // 0.6 tokens
       );
-      
-      // Verify escrow was funded
+
+      // Verify escrow's committed total still matches the sum of milestones
+      // (fund_escrow moves tokens but does not itself change total_amount;
+      // total_amount is set by the milestone commitments in add_milestone)
       const escrowAccount = await escrowClient.getEscrow(escrow);
-      assert.equal(escrowAccount.status, EscrowStatus.Funded, 'Status should be Funded');
       assert.equal(escrowAccount.totalAmount.toNumber(), 600_000, 'Total amount should be 0.6 tokens');
-      
+
       // Verify tokens were transferred to escrow
-      const tokenClient = new Token(
-        provider.connection,
-        tokenMint,
-        TOKEN_PROGRAM_ID,
-        creator
-      );
-      
-      const escrowTokenBalance = await tokenClient.getAccountInfo(escrowTokenAccount);
-      assert.equal(escrowTokenBalance.amount.toNumber(), 600_000, 'Escrow should have 0.6 tokens');
+      const escrowTokenBalance = await getAccount(provider.connection, escrowTokenAccount);
+      assert.equal(Number(escrowTokenBalance.amount), 600_000, 'Escrow should have 0.6 tokens');
     });
 
     it('should complete a milestone', async () => {
@@ -165,21 +161,17 @@ describe('Escrow', () => {
       const [milestonePubkey] = await escrowClient.getMilestonePDA(escrow, 0);
       const milestoneAccount = await escrowClient.getMilestone(milestonePubkey);
       
-      assert.equal(milestoneAccount.status, MilestoneStatus.Completed, 'Milestone status should be Completed');
-      assert.ok(milestoneAccount.completedAt, 'Completed at should be set');
+      assert.equal(milestoneAccount.completed, true, 'Milestone should be completed');
+      assert.equal(milestoneAccount.verified, true, 'Milestone should be verified');
+      assert.ok(milestoneAccount.verifiedAt, 'Verified at should be set');
     });
 
     it('should release funds for a completed milestone', async () => {
       // Get token balances before release
-      const tokenClient = new Token(
-        provider.connection,
-        tokenMint,
-        TOKEN_PROGRAM_ID,
-        creator
+      const initialRecipientBalance = Number(
+        (await getAccount(provider.connection, recipientTokenAccount)).amount
       );
-      
-      const initialRecipientBalance = (await tokenClient.getAccountInfo(recipientTokenAccount)).amount.toNumber();
-      
+
       // Release funds for the first milestone (100k = 0.1 tokens)
       const tx = await escrowClient.releaseFunds(
         escrow,
@@ -187,24 +179,23 @@ describe('Escrow', () => {
         tokenMint,
         recipient.publicKey
       );
-      
+
       // Verify recipient received the funds
-      const finalRecipientBalance = (await tokenClient.getAccountInfo(recipientTokenAccount)).amount.toNumber();
+      const finalRecipientBalance = Number(
+        (await getAccount(provider.connection, recipientTokenAccount)).amount
+      );
       assert.equal(
         finalRecipientBalance - initialRecipientBalance,
         100_000,
         'Recipient should have received 0.1 tokens'
       );
       
-      // Verify milestone was marked as paid
-      const [milestonePubkey] = await escrowClient.getMilestonePDA(escrow, 0);
-      const milestoneAccount = await escrowClient.getMilestone(milestonePubkey);
-      assert.equal(milestoneAccount.status, MilestoneStatus.Paid, 'Milestone status should be Paid');
-      assert.ok(milestoneAccount.paidAt, 'Paid at should be set');
-      
-      // Verify released amount was updated in escrow
+      // Verify released amount was updated in escrow, and the escrow has
+      // advanced past this milestone (milestones release strictly in order,
+      // so "paid" for milestone i is: i < escrow.currentMilestone)
       const escrowAccount = await escrowClient.getEscrow(escrow);
       assert.equal(escrowAccount.releasedAmount.toNumber(), 100_000, 'Released amount should be 0.1 tokens');
+      assert.equal(escrowAccount.currentMilestone, 1, 'Escrow should have advanced to milestone 1');
     });
 
     it('should initiate emergency withdrawal', async () => {
@@ -228,54 +219,33 @@ describe('Escrow', () => {
         signers.map(s => s.toString()),
         'Signers should match'
       );
-      assert.deepEqual(
-        multisigAccount.signatures,
-        [false, false, false],
-        'Initial signatures should all be false'
-      );
+      assert.equal(multisigAccount.signedBy.length, 1, 'Requester is recorded as the first signature');
+      assert.equal(multisigAccount.executed, false, 'Should not be executed yet');
     });
 
     it('should sign emergency withdrawal', async () => {
-      // Sign with the first signer
-      const tx1 = await escrowClient.signEmergencyWithdrawal(escrow);
-      
-      // Verify signature was recorded
-      const multisigAccount1 = await escrowClient.getMultisig(multisig);
-      assert.deepEqual(
-        multisigAccount1.signatures,
-        [true, false, false],
-        'First signature should be recorded'
+      // Sign with the second signer, via its own provider/client -- Anchor's
+      // `AnchorProvider.wallet` is read-only, so switching signers requires
+      // a separate provider (wrapping the raw Keypair in `anchor.Wallet` to
+      // get `signTransaction`/`signAllTransactions`), not mutating the
+      // shared one.
+      const signer2Provider = new AnchorProvider(provider.connection, new anchor.Wallet(signer2), {});
+      const signer2Client = new DapprClient(signer2Provider);
+
+      const tx = await signer2Client.escrow.signEmergencyWithdrawal(
+        escrow,
+        creator.publicKey,
+        tokenMint
       );
-      
-      // Sign with the second signer (using a different wallet)
-      const originalSigner = provider.wallet;
-      try {
-        // Switch to signer2
-        provider.wallet = {
-          publicKey: signer2.publicKey,
-          signTransaction: signer2.signTransaction,
-          signAllTransactions: signer2.signAllTransactions,
-        };
-        
-        const tx2 = await escrowClient.signEmergencyWithdrawal(escrow);
-        
-        // Verify second signature was recorded
-        const multisigAccount2 = await escrowClient.getMultisig(multisig);
-        assert.deepEqual(
-          multisigAccount2.signatures,
-          [true, true, false],
-          'Second signature should be recorded'
-        );
-        
-        // Verify threshold was reached
-        assert.isTrue(
-          multisigAccount2.signatures.filter(Boolean).length >= multisigAccount2.threshold,
-          'Threshold should be reached'
-        );
-      } finally {
-        // Restore original wallet
-        provider.wallet = originalSigner;
-      }
+
+      // Verify second signature was recorded and threshold reached
+      const multisigAccount = await escrowClient.getMultisig(multisig);
+      assert.equal(multisigAccount.signedBy.length, 2, 'Two signatures should be recorded');
+      assert.isTrue(
+        multisigAccount.signedBy.length >= multisigAccount.threshold,
+        'Threshold should be reached'
+      );
+      assert.equal(multisigAccount.executed, true, 'Multisig should be executed');
     });
   });
 });

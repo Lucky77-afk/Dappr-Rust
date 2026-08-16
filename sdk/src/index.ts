@@ -1,6 +1,11 @@
-import { Program, Provider, web3 } from '@project-serum/anchor';
+import { AnchorProvider, Program, web3, BN } from '@coral-xyz/anchor';
 import { PublicKey, Connection, Keypair } from '@solana/web3.js';
-import { Token, TOKEN_PROGRAM_ID, AccountLayout } from '@solana/spl-token';
+import {
+  ASSOCIATED_TOKEN_PROGRAM_ID,
+  TOKEN_PROGRAM_ID,
+  createAssociatedTokenAccountInstruction,
+  getAssociatedTokenAddress,
+} from '@solana/spl-token';
 import { Dappr, IDL } from './dappr';
 import { EscrowClient } from './escrow';
 
@@ -39,100 +44,111 @@ type TokenType = keyof typeof TOKEN_METADATA;
 
 export class DapprClient {
   public program: Program<Dappr>;
-  public provider: Provider;
+  public provider: AnchorProvider;
   public escrow: EscrowClient;
 
-  constructor(provider: Provider, programId: PublicKey = DAPPR_PROGRAM_ID) {
+  constructor(provider: AnchorProvider, programId: PublicKey = DAPPR_PROGRAM_ID) {
     this.provider = provider;
-    this.program = new Program<Dappr>(IDL, programId, provider);
+    // `IDL` is typed as the general `Idl` shape (see dappr.ts) since that's
+    // what the constructor wants at runtime; `Dappr` is a separately
+    // hand-written literal type used only so `Program<Dappr>` can generate
+    // typed `.rpc`/`.account` accessors. Both describe the same object, so
+    // this cast is compile-time only.
+    this.program = new Program<Dappr>(IDL as unknown as Dappr, programId, provider);
     this.escrow = new EscrowClient(this);
   }
 
-  // Initialize the token mints
-  async initializeTokens(): Promise<{
+  // Initialize the token mints. The mints are brand-new accounts (not PDAs),
+  // so the caller must generate their keypairs and they must sign this tx.
+  async initializeTokens(
+    dapprGovMint: Keypair,
+    dapprUsdMint: Keypair
+  ): Promise<{
     dapprGovMint: PublicKey;
     dapprUsdMint: PublicKey;
   }> {
     // Derive the mint authority PDA
     const [mintAuthority] = await this.getMintAuthority();
-    
-    // Initialize the token mints
-    const tx = await this.program.rpc.initializeTokens({
+
+    await this.program.rpc.initializeTokens({
       accounts: {
         payer: this.provider.wallet.publicKey,
-        dapprGovMint: DAPPR_GOV_MINT!,
-        dapprUsdMint: DAPPR_USD_MINT!,
+        dapprGovMint: dapprGovMint.publicKey,
+        dapprUsdMint: dapprUsdMint.publicKey,
         mintAuthority,
         systemProgram: web3.SystemProgram.programId,
         tokenProgram: TOKEN_PROGRAM_ID,
+        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
         rent: web3.SYSVAR_RENT_PUBKEY,
       },
+      signers: [dapprGovMint, dapprUsdMint],
     });
 
+    DAPPR_GOV_MINT = dapprGovMint.publicKey;
+    DAPPR_USD_MINT = dapprUsdMint.publicKey;
+
     return {
-      dapprGovMint: DAPPR_GOV_MINT!,
-      dapprUsdMint: DAPPR_USD_MINT!,
+      dapprGovMint: dapprGovMint.publicKey,
+      dapprUsdMint: dapprUsdMint.publicKey,
     };
   }
 
-  // Mint tokens to a recipient
+  // Mint tokens to a recipient. Builds the recipient's associated token
+  // account as a pre-instruction in the same transaction if it doesn't
+  // exist yet, so this works with browser wallet adapters (which only sign,
+  // and never expose a raw secret key the way the old `Token` class needed).
   async mintTokens(
     mint: PublicKey,
     recipient: PublicKey,
     amount: number,
   ): Promise<string> {
-    const token = new Token(
-      this.provider.connection,
-      mint,
-      TOKEN_PROGRAM_ID,
-      this.provider.wallet.payer
-    );
+    const recipientTokenAccount = await getAssociatedTokenAddress(mint, recipient, true);
+    const preInstructions = (await this.provider.connection.getAccountInfo(recipientTokenAccount))
+      ? []
+      : [
+          createAssociatedTokenAccountInstruction(
+            this.provider.wallet.publicKey,
+            recipientTokenAccount,
+            recipient,
+            mint
+          ),
+        ];
 
-    // Get or create the associated token account
-    const recipientTokenAccount = await token.getOrCreateAssociatedAccountInfo(recipient);
-
-    // Mint tokens
     const tx = await this.program.rpc.mintTokens(
-      new anchor.BN(amount),
+      new BN(amount),
       {
         accounts: {
           mint,
-          tokenAccount: recipientTokenAccount.address,
+          tokenAccount: recipientTokenAccount,
           authority: this.provider.wallet.publicKey,
           recipient,
           tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
           systemProgram: web3.SystemProgram.programId,
         },
+        instructions: preInstructions,
       }
     );
 
     return tx;
   }
 
-  // Burn tokens from a user's account
+  // Burn tokens from the connected wallet's own token account
   async burnTokens(
     mint: PublicKey,
     amount: number,
   ): Promise<string> {
-    const token = new Token(
-      this.provider.connection,
+    const userTokenAccount = await getAssociatedTokenAddress(
       mint,
-      TOKEN_PROGRAM_ID,
-      this.provider.wallet.payer
-    );
-
-    // Get the user's token account
-    const userTokenAccount = await token.getOrCreateAssociatedAccountInfo(
       this.provider.wallet.publicKey
     );
 
-    // Burn tokens
     const tx = await this.program.rpc.burnTokens(
-      new anchor.BN(amount),
+      new BN(amount),
       {
         accounts: {
           mint,
-          tokenAccount: userTokenAccount.address,
+          tokenAccount: userTokenAccount,
           authority: this.provider.wallet.publicKey,
           tokenProgram: TOKEN_PROGRAM_ID,
         },

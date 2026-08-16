@@ -1,7 +1,7 @@
 import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL, SystemProgram } from '@solana/web3.js';
 import { Token, TOKEN_PROGRAM_ID, ASSOCIATED_TOKEN_PROGRAM_ID } from '@solana/spl-token';
-import * as anchor from '@project-serum/anchor';
-import { Program, Provider, web3 } from '@project-serum/anchor';
+import * as anchor from '@coral-xyz/anchor';
+import { Program, Provider, web3 } from '@coral-xyz/anchor';
 import { DapprClient } from '../sdk/src';
 import * as fs from 'fs';
 import * as path from 'path';

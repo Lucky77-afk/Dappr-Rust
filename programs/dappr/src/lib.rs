@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{self, Mint, Token, TokenAccount};
 
 // Import modules
 pub mod constants;
@@ -15,7 +14,7 @@ declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
 #[program]
 pub mod dappr {
     use super::*;
-    use crate::constants;
+    
 
     /// Initializes the Dappr program
     pub fn initialize(_ctx: Context<Initialize>) -> Result<()> {
@@ -54,55 +53,56 @@ pub mod dappr {
         bump: u8,
         milestones_count: u8,
     ) -> Result<()> {
-        escrow::InitializeEscrow::initialize(ctx, bump, milestones_count)
+        ctx.accounts.initialize(bump, milestones_count)
     }
-    
+
     /// Add a milestone to an escrow
     pub fn add_milestone(
         ctx: Context<AddMilestone>,
+        milestone_index: u8,
         bump: u8,
         amount: u64,
         deadline: i64,
     ) -> Result<()> {
-        escrow::AddMilestone::add_milestone(ctx, bump, amount, deadline)
+        ctx.accounts.add_milestone(milestone_index, bump, amount, deadline)
     }
-    
+
     /// Fund an escrow with tokens
     pub fn fund_escrow(
         ctx: Context<FundEscrow>,
         amount: u64,
     ) -> Result<()> {
-        escrow::FundEscrow::fund(ctx, amount)
+        ctx.accounts.fund(amount)
     }
-    
+
     /// Mark a milestone as completed
     pub fn complete_milestone(
         ctx: Context<CompleteMilestone>,
     ) -> Result<()> {
-        escrow::CompleteMilestone::complete(ctx)
+        ctx.accounts.complete()
     }
-    
+
     /// Release funds for a completed milestone
     pub fn release_funds(
         ctx: Context<ReleaseFunds>,
     ) -> Result<()> {
-        escrow::ReleaseFunds::release(ctx)
+        ctx.accounts.release()
     }
-    
+
     /// Initiate emergency withdrawal process
     pub fn initiate_emergency_withdrawal(
         ctx: Context<InitiateEmergencyWithdrawal>,
         bump: u8,
         signers: Vec<Pubkey>,
     ) -> Result<()> {
-        escrow::InitiateEmergencyWithdrawal::initiate(ctx, bump, signers)
+        ctx.accounts.initiate(bump, signers)
     }
-    
+
     /// Sign an emergency withdrawal
     pub fn sign_emergency_withdrawal(
         ctx: Context<SignEmergencyWithdrawal>,
     ) -> Result<()> {
-        escrow::SignEmergencyWithdrawal::sign(ctx)
+        ctx.accounts.sign()
     }
 }
 

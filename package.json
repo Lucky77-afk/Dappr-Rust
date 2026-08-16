@@ -5,6 +5,7 @@
   "description": "Dappr - A Solana DApp for academic and industry collaboration",
   "workspaces": [
     "app",
+    "sdk",
     "programs/*"
   ],
   "scripts": {
@@ -28,21 +29,24 @@
   },
   "dependencies": {
     "@coral-xyz/anchor": "^0.29.0",
-    "@project-serum/anchor": "^0.24.2",
-    "@solana/spl-token": "^0.4.13",
+    "@solana/spl-token": "^0.3.8",
     "@solana/web3.js": "^1.98.2"
   },
   "devDependencies": {
     "@types/bn.js": "^5.2.0",
-    "@types/jest": "^29.5.14",
+    "@types/chai": "^4.3.11",
+    "@types/mocha": "^10.0.6",
     "@types/node": "^20.19.0",
     "@typescript-eslint/eslint-plugin": "^8.34.0",
     "@typescript-eslint/parser": "^8.34.0",
+    "chai": "^4.3.8",
     "concurrently": "^8.2.0",
     "eslint": "^8.57.1",
     "eslint-config-prettier": "^10.1.5",
     "eslint-plugin-prettier": "^5.4.1",
+    "mocha": "^10.2.0",
     "prettier": "^3.5.3",
+    "ts-mocha": "^10.0.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
   },

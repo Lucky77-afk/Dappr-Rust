@@ -1,6 +1,6 @@
 //! Constants used in the Dappr program
 
-use solana_program::pubkey::Pubkey;
+use anchor_lang::prelude::Pubkey;
 use std::str::FromStr;
 
 // Program IDs
@@ -31,7 +31,7 @@ pub fn get_mint_authority(program_id: &Pubkey) -> (Pubkey, u8) {
 
 // Token configuration
 pub mod tokens {
-    use super::*;
+    
     
     // Token decimals
     pub const DAPPR_GOV_DECIMALS: u8 = 9;

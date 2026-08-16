@@ -13,7 +13,7 @@ import {
   TOKEN_PROGRAM_ID,
   MINT_SIZE,
 } from '@solana/spl-token';
-import * as anchor from '@project-serum/anchor';
+import * as anchor from '@coral-xyz/anchor';
 import * as fs from 'fs';
 import * as path from 'path';
 import { DapprClient } from '../sdk/src';

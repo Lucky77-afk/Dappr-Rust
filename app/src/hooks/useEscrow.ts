@@ -2,7 +2,7 @@ import { useConnection, useWallet } from '@solana/wallet-adapter-react';
 import { PublicKey, Connection, Transaction, TransactionInstruction } from '@solana/web3.js';
 import { useCallback, useState, useMemo, useEffect } from 'react';
 import { DapprClient } from '@dappr/sdk';
-import { AnchorProvider, Program, web3 } from '@project-serum/anchor';
+import { AnchorProvider, Program, web3 } from '@coral-xyz/anchor';
 import { useToast } from './useToast';
 
 export interface Milestone {
@@ -68,6 +68,7 @@ export const useEscrow = () => {
       // Initialize escrow
       const { escrow, tx: initTx } = await escrowClient.escrow.initializeEscrow(
         new PublicKey(recipient),
+        new PublicKey(tokenMint),
         milestones.length
       );
       
@@ -211,7 +212,9 @@ export const useEscrow = () => {
    * Sign emergency withdrawal
    */
   const signEmergencyWithdrawal = useCallback(async (
-    escrowAddress: string
+    escrowAddress: string,
+    creator: string,
+    tokenMint: string
   ) => {
     if (!escrowClient || !publicKey) {
       throw new Error('Wallet not connected');
@@ -220,9 +223,11 @@ export const useEscrow = () => {
     try {
       setIsLoading(true);
       showToast('info', 'Signing emergency withdrawal...');
-      
+
       const tx = await escrowClient.escrow.signEmergencyWithdrawal(
-        new PublicKey(escrowAddress)
+        new PublicKey(escrowAddress),
+        new PublicKey(creator),
+        new PublicKey(tokenMint)
       );
       
       showToast('success', 'Emergency withdrawal signed', `Transaction: ${tx}`);
@@ -247,15 +252,15 @@ export const useEscrow = () => {
     try {
       const escrow = await escrowClient.escrow.getEscrow(new PublicKey(escrowAddress));
       return {
-        ...escrow,
         creator: escrow.creator.toString(),
         recipient: escrow.recipient.toString(),
         tokenMint: escrow.tokenMint.toString(),
-        tokenAccount: escrow.tokenAccount.toString(),
         totalAmount: escrow.totalAmount.toNumber(),
         releasedAmount: escrow.releasedAmount.toNumber(),
+        milestonesCount: escrow.milestonesCount,
+        currentMilestone: escrow.currentMilestone,
+        isActive: escrow.isActive,
         createdAt: new Date(escrow.createdAt.toNumber() * 1000),
-        updatedAt: new Date(escrow.updatedAt.toNumber() * 1000),
       };
     } catch (error) {
       console.error('Failed to get escrow:', error);
@@ -274,16 +279,33 @@ export const useEscrow = () => {
     try {
       const milestone = await escrowClient.escrow.getMilestone(new PublicKey(milestoneAddress));
       return {
-        ...milestone,
+        index: milestone.index,
         amount: milestone.amount.toNumber(),
         deadline: new Date(milestone.deadline.toNumber() * 1000),
-        completedAt: milestone.completedAt ? new Date(milestone.completedAt.toNumber() * 1000) : null,
-        paidAt: milestone.paidAt ? new Date(milestone.paidAt.toNumber() * 1000) : null,
+        completed: milestone.completed,
+        verified: milestone.verified,
+        verifiedAt: milestone.verifiedAt ? new Date(milestone.verifiedAt.toNumber() * 1000) : null,
+        verifiedBy: milestone.verifiedBy ? milestone.verifiedBy.toString() : null,
       };
     } catch (error) {
       console.error('Failed to get milestone:', error);
       throw error;
     }
+  }, [escrowClient]);
+
+  /**
+   * Derive the PDA for a milestone at a given index within an escrow
+   */
+  const getMilestonePDA = useCallback(async (escrowAddress: string, milestoneIndex: number) => {
+    if (!escrowClient) {
+      throw new Error('Escrow client not initialized');
+    }
+
+    const [milestonePDA] = await escrowClient.escrow.getMilestonePDA(
+      new PublicKey(escrowAddress),
+      milestoneIndex
+    );
+    return milestonePDA;
   }, [escrowClient]);
 
   return {
@@ -297,6 +319,7 @@ export const useEscrow = () => {
     signEmergencyWithdrawal,
     getEscrow,
     getMilestone,
+    getMilestonePDA,
   };
 };
 

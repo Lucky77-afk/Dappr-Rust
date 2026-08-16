@@ -2,17 +2,10 @@ use anchor_lang::prelude::*;
 use anchor_spl::{
     associated_token::AssociatedToken,
     token::{
-        self, Burn, CloseAccount, InitializeMint, Mint, MintTo, Token, TokenAccount, Transfer,
-    },
-};
-use mpl_token_metadata::{
-    instruction::{create_metadata_accounts_v2, update_metadata_accounts_v2},
-    state::{
-        DataV2, Creator, Metadata, TokenMetadataAccount, TokenStandard,
+        self, Burn, Mint, MintTo, Token, TokenAccount,
     },
 };
 
-use crate::constants::*;
 
 // Token configuration
 pub const DAPPR_GOV_DECIMALS: u8 = 9;

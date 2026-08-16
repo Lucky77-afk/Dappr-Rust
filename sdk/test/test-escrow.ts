@@ -1,8 +1,7 @@
 import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from '@solana/web3.js';
-import { Token, TOKEN_PROGRAM_ID } from '@solana/spl-token';
+import { createAssociatedTokenAccount, createMint, getAccount, mintTo } from '@solana/spl-token';
 import { DapprClient } from '../src';
-import * as anchor from '@project-serum/anchor';
-import { BN } from 'bn.js';
+import * as anchor from '@coral-xyz/anchor';
 
 // Configuration
 const RPC_URL = 'https://api.devnet.solana.com';
@@ -34,29 +33,28 @@ async function main() {
 
   // Create token mint
   console.log('🪙 Creating test token mint...');
-  const token = await Token.createMint(
+  const tokenMint = await createMint(
     CONNECTION,
     creator,
     creator.publicKey,
     null,
-    6, // DAPPR_USD has 6 decimals
-    TOKEN_PROGRAM_ID
+    6 // DAPPR_USD has 6 decimals
   );
-  
-  console.log('✅ Token created:', token.publicKey.toString());
+
+  console.log('✅ Token created:', tokenMint.toString());
 
   // Create token accounts
   console.log('🏦 Creating token accounts...');
-  const creatorTokenAccount = await token.createAssociatedTokenAccount(creator.publicKey);
-  const recipientTokenAccount = await token.createAssociatedTokenAccount(recipient.publicKey);
-  
+  const creatorTokenAccount = await createAssociatedTokenAccount(CONNECTION, creator, tokenMint, creator.publicKey);
+  const recipientTokenAccount = await createAssociatedTokenAccount(CONNECTION, creator, tokenMint, recipient.publicKey);
+
   console.log('💳 Creator token account:', creatorTokenAccount.toString());
   console.log('💳 Recipient token account:', recipientTokenAccount.toString());
 
   // Mint test tokens to creator
   console.log('🪙 Minting test tokens...');
-  await token.mintTo(creatorTokenAccount, creator.publicKey, [], 1_000_000); // 1M tokens (1.0 with 6 decimals)
-  
+  await mintTo(CONNECTION, creator, tokenMint, creatorTokenAccount, creator, 1_000_000); // 1M tokens (1.0 with 6 decimals)
+
   console.log('✅ Minted 1,000,000 test tokens to creator');
 
   // Initialize Dappr client
@@ -74,6 +72,7 @@ async function main() {
   console.log('\n🔐 Initializing escrow...');
   const { escrow: escrowPubkey } = await escrowClient.initializeEscrow(
     recipient.publicKey,
+    tokenMint,
     3 // 3 milestones
   );
   
@@ -105,7 +104,7 @@ async function main() {
   
   await escrowClient.fundEscrow(
     escrowPubkey,
-    token.publicKey,
+    tokenMint,
     totalAmount
   );
   
@@ -117,7 +116,7 @@ async function main() {
   console.log(`- Creator: ${escrowAccount.creator.toString()}`);
   console.log(`- Recipient: ${escrowAccount.recipient.toString()}`);
   console.log(`- Total amount: ${escrowAccount.totalAmount.toNumber() / 1_000_000} tokens`);
-  console.log(`- Status: ${escrowAccount.status}`);
+  console.log(`- Active: ${escrowAccount.isActive}`);
   console.log(`- Milestones: ${escrowAccount.milestonesCount}`);
 
   // Step 4: Complete first milestone
@@ -127,21 +126,21 @@ async function main() {
   // Verify milestone was completed
   const [milestonePDA] = await escrowClient.getMilestonePDA(escrowPubkey, 0);
   const milestoneAccount = await escrowClient.getMilestone(milestonePDA);
-  console.log('✅ Milestone 1 completed at:', new Date(milestoneAccount.completedAt!.toNumber() * 1000).toISOString());
+  console.log('✅ Milestone 1 verified at:', new Date(milestoneAccount.verifiedAt!.toNumber() * 1000).toISOString());
 
   // Step 5: Release funds for first milestone
   console.log('\n💸 Releasing funds for milestone 1...');
-  const recipientBalanceBefore = (await token.getAccountInfo(recipientTokenAccount)).amount.toNumber();
+  const recipientBalanceBefore = Number((await getAccount(CONNECTION, recipientTokenAccount)).amount);
   
   await escrowClient.releaseFunds(
     escrowPubkey,
     0, // First milestone
-    token.publicKey,
+    tokenMint,
     recipient.publicKey
   );
   
   // Verify funds were released
-  const recipientBalanceAfter = (await token.getAccountInfo(recipientTokenAccount)).amount.toNumber();
+  const recipientBalanceAfter = Number((await getAccount(CONNECTION, recipientTokenAccount)).amount);
   const amountReleased = recipientBalanceAfter - recipientBalanceBefore;
   
   console.log(`✅ Released ${amountReleased / 1_000_000} tokens to recipient`);
@@ -170,7 +169,7 @@ async function main() {
   console.log(`- Escrow: ${multisigAccount.escrow.toString()}`);
   console.log(`- Threshold: ${multisigAccount.threshold} of ${multisigAccount.signers.length}`);
   console.log('- Signers:', multisigAccount.signers.map(s => s.toString()));
-  console.log('- Signatures:', multisigAccount.signatures);
+  console.log('- Signed by:', multisigAccount.signedBy.map(s => s.toString()));
 }
 
 main().catch(console.error);
