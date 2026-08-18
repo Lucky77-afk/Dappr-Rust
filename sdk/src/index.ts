@@ -18,7 +18,7 @@ export { PublicKey, Connection, Keypair };
 export * from './escrow';
 
 // Program ID - should match the one in your program
-export const DAPPR_PROGRAM_ID = new PublicKey('Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS');
+export const DAPPR_PROGRAM_ID = new PublicKey('7FWuRh6sKxjzCatyhh2NguFdyF2X4CSiuU97RtCFJMrN');
 
 // Token mint addresses (will be set after initialization)
 let DAPPR_GOV_MINT: PublicKey | null = null;

@@ -9,7 +9,7 @@ pub mod escrow;
 pub use tokens::*;
 pub use escrow::*;
 
-declare_id!("Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS");
+declare_id!("7FWuRh6sKxjzCatyhh2NguFdyF2X4CSiuU97RtCFJMrN");
 
 #[program]
 pub mod dappr {

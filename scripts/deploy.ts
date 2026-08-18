@@ -24,7 +24,7 @@ const CONFIG = {
   // For devnet or mainnet, use the appropriate cluster URL
   clusterUrl: 'http://localhost:8899',
   keypairPath: path.join(process.env.HOME || process.env.USERPROFILE || '', '.config/solana/id.json'),
-  programId: 'Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS',
+  programId: '7FWuRh6sKxjzCatyhh2NguFdyF2X4CSiuU97RtCFJMrN',
   tokenMetadataProgramId: 'metaqbxxUerdq28cj1RbAWkYQm3ybzjb6a8bt518x1s',
 };
 

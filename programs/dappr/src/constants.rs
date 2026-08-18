@@ -4,7 +4,7 @@ use anchor_lang::prelude::Pubkey;
 use std::str::FromStr;
 
 // Program IDs
-pub const DAPPR_PROGRAM_ID: &str = "Fg6PaFpoGXkYsidMpWTK6W2BeZ7FEfcYkg476zPFsLnS";
+pub const DAPPR_PROGRAM_ID: &str = "7FWuRh6sKxjzCatyhh2NguFdyF2X4CSiuU97RtCFJMrN";
 
 // Token mint seeds
 pub const MINT_SEED: &[u8] = b"mint_authority";
