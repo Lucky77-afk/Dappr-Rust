@@ -1,0 +1,1030 @@
+<title>Gamma Rent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+
+:root{
+  --paper:#F2F4F3; --surface:#FBFCFB; --surface-2:#E9EDEB;
+  --ink:#10171A; --ink-2:#4B5B60; --ink-3:#77878C;
+  --rule:#D3DBD9; --rule-2:#BFC9C7;
+  --series-1:#009382; --series-2:#4A5CB8;
+  --pass:#1F7A4D; --fail:#B3402A; --warn:#8F6417;
+  --pass-bg:#E4F0E9; --fail-bg:#F7E5E1; --warn-bg:#F6EEDF;
+  --accent-soft:#DCEDE9;
+  --shadow:0 1px 2px rgba(16,23,26,.06),0 8px 24px -12px rgba(16,23,26,.18);
+  --sans:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0C1214; --surface:#131B1E; --surface-2:#1A2427;
+    --ink:#E6EDEB; --ink-2:#A0B2B4; --ink-3:#75898C;
+    --rule:#243134; --rule-2:#33454A;
+    --series-1:#1FA894; --series-2:#6A83D8;
+    --pass:#43B27C; --fail:#E2735C; --warn:#D2A04E;
+    --pass-bg:#12271D; --fail-bg:#2B1712; --warn-bg:#2A2115;
+    --accent-soft:#102C29;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0C1214; --surface:#131B1E; --surface-2:#1A2427;
+  --ink:#E6EDEB; --ink-2:#A0B2B4; --ink-3:#75898C;
+  --rule:#243134; --rule-2:#33454A;
+  --series-1:#1FA894; --series-2:#6A83D8;
+  --pass:#43B27C; --fail:#E2735C; --warn:#D2A04E;
+  --pass-bg:#12271D; --fail-bg:#2B1712; --warn-bg:#2A2115;
+  --accent-soft:#102C29;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.page{max-width:1000px;margin:0 auto;padding:0 24px 80px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.92em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{font-family:var(--sans);font-weight:600;letter-spacing:-.018em;text-wrap:balance;margin:0}
+p{margin:0 0 1.05em;max-width:68ch}
+b,strong{font-weight:600}
+em{font-style:italic}
+a{color:var(--series-1)}
+:focus-visible{outline:2px solid var(--series-1);outline-offset:2px;border-radius:3px}
+
+/* masthead */
+.masthead{padding:56px 0 34px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;
+  font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2);margin-bottom:26px}
+.mark{width:11px;height:11px;border-radius:2px;background:var(--series-1);
+  box-shadow:0 0 0 3px var(--accent-soft)}
+h1{font-size:clamp(2.2rem,5.2vw,3.5rem);line-height:1.04;font-weight:700;letter-spacing:-.033em}
+.standfirst{font-size:1.2rem;line-height:1.5;color:var(--ink-2);margin:18px 0 30px;max-width:60ch}
+.specs{display:flex;flex-wrap:wrap;gap:0;margin:0;border-top:1px solid var(--rule)}
+.specs>div{padding:11px 22px 11px 0;margin-right:22px;border-right:1px solid var(--rule)}
+.specs>div:last-child{border-right:0}
+.specs dt{font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:3px}
+.specs dd{margin:0;font-size:14px;color:var(--ink)}
+
+/* verdict */
+.verdict{margin:34px 0 8px;padding:26px 28px 24px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--rule);box-shadow:var(--shadow);border-left:5px solid var(--fail)}
+.verdict.v-pass{border-left-color:var(--pass)}
+.verdict.v-warn{border-left-color:var(--warn)}
+.vhead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.eyebrow{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 5px}
+.verdict h2{font-size:2.1rem;font-weight:700;letter-spacing:-.03em;color:var(--fail)}
+.v-pass h2{color:var(--pass)} .v-warn h2{color:var(--warn)}
+.vscore{text-align:right;font-family:var(--mono)}
+.vnum{font-size:2rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.vden{font-size:1.1rem;color:var(--ink-3);font-weight:400}
+.vcap{display:block;font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-3)}
+.vsum{margin:16px 0 22px;max-width:74ch}
+.gates{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
+.gate{display:flex;align-items:flex-start;gap:11px;padding:11px 13px;background:var(--surface);
+  border:1px solid var(--rule);border-radius:6px;
+  font-family:var(--sans);font-size:13.5px;line-height:1.4}
+.gnum{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);padding-top:2px;min-width:14px}
+.gbody{flex:1;display:flex;flex-direction:column;gap:2px}
+.gname{font-weight:600}
+.gdetail{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.4}
+.gmark{font-size:15px;font-weight:700;line-height:1.3}
+.g-pass .gmark{color:var(--pass)} .g-fail .gmark{color:var(--fail)}
+.g-fail{background:var(--fail-bg);border-color:var(--fail)}
+.g-pass{border-color:var(--rule)}
+
+/* phases */
+.phase{padding:44px 0 8px;border-top:1px solid var(--rule);margin-top:40px}
+.phead{display:flex;align-items:baseline;gap:16px;margin-bottom:22px}
+.pnum{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--series-1);
+  letter-spacing:.06em;padding-top:4px}
+.phead h2{font-size:1.72rem;letter-spacing:-.026em}
+h3{font-size:1.06rem;margin:34px 0 12px;letter-spacing:-.012em}
+.aside{font-size:14.5px;color:var(--ink-2);line-height:1.58;border-left:2px solid var(--rule-2);
+  padding-left:15px;max-width:66ch}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:22px 0 26px}
+.tile{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:15px 16px}
+.tile.t-good{border-color:var(--pass);background:var(--pass-bg)}
+.tile.t-bad{border-color:var(--fail);background:var(--fail-bg)}
+.tv{font-family:var(--mono);font-size:1.62rem;font-weight:700;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;line-height:1.1}
+.tl{font-family:var(--sans);font-size:12px;font-weight:600;margin-top:6px;color:var(--ink-2)}
+.tn{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.4}
+
+/* mechanism panel */
+.mech{background:var(--surface);border:1px solid var(--rule);border-radius:9px;
+  padding:22px;margin:24px 0 26px}
+.mrow{text-align:center;margin-bottom:18px}
+.eq{font-family:var(--mono);font-size:1.12rem;color:var(--ink);letter-spacing:.01em}
+.eq sub{font-size:.7em}
+.mcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mcol{padding:14px 16px;border-radius:7px;border:1px solid var(--rule)}
+.m-discard{background:var(--surface-2);opacity:.82}
+.m-keep{background:var(--accent-soft);border-color:var(--series-1)}
+.mlabel{display:block;font-family:var(--mono);font-size:14px;font-weight:700;margin-bottom:6px}
+.m-keep .mlabel{color:var(--series-1)}
+.mdesc{display:block;font-size:14px;line-height:1.5;color:var(--ink-2)}
+
+/* rules */
+.rules{display:flex;flex-direction:column;gap:1px;background:var(--rule);border:1px solid var(--rule);
+  border-radius:8px;overflow:hidden;margin:20px 0 22px}
+.rule{display:flex;gap:18px;padding:13px 16px;background:var(--surface);align-items:baseline;
+  flex-wrap:wrap}
+.rk{font-family:var(--sans);font-weight:600;font-size:13px;min-width:170px;color:var(--ink-2)}
+.rv{font-size:15px}
+.r-follow{border-left:3px solid var(--series-1)}
+.r-fade{border-left:3px solid var(--warn)}
+.r-flat{border-left:3px solid var(--rule-2)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:18px 0 22px;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-family:var(--sans);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule-2);
+  font-weight:600;white-space:nowrap}
+td{padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.kv td:first-child{color:var(--ink-2)}
+.kv.wide{min-width:420px}
+.hyp{min-width:640px}
+.hid{font-family:var(--mono);font-weight:700;color:var(--series-1);width:34px}
+.hclaim{max-width:34ch}
+.htest{display:block;font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-top:3px}
+.hres{white-space:nowrap}
+.strong{font-weight:700}
+.pos{color:var(--pass)} .neg{color:var(--fail)}
+.pill{font-family:var(--sans);font-size:10.5px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;padding:3px 9px;border-radius:20px;white-space:nowrap;display:inline-block}
+.p-supported{background:var(--pass-bg);color:var(--pass)}
+.p-rejected{background:var(--fail-bg);color:var(--fail)}
+.p-partial{background:var(--warn-bg);color:var(--warn)}
+
+/* funnel */
+.funnel{display:flex;flex-direction:column;gap:7px;margin:14px 0 18px}
+.frow{display:grid;grid-template-columns:1fr 84px 46px;align-items:center;gap:11px;font-size:13px}
+.flabel{color:var(--ink-2);line-height:1.35}
+.fbar{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.fbar>span{display:block;height:100%;background:var(--rule-2);border-radius:4px}
+.fbar>span.live{background:var(--series-1)}
+.frow-live .flabel{color:var(--ink);font-weight:600}
+.fval{text-align:right;color:var(--ink-2)}
+
+/* layout helpers */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+.split>*>h3:first-child{margin-top:0}
+.ul{margin:0 0 1em;padding-left:1.15em;max-width:60ch}
+.ul li{margin-bottom:.6em;line-height:1.55}
+.ul.numbered{padding-left:1.3em}
+
+/* charts */
+.fig{margin:18px 0 22px}
+.chart-wrap{position:relative;overflow-x:auto}
+.chart{width:100%;height:auto;min-width:520px;display:block;
+  background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+.grid{stroke:var(--rule);stroke-width:1}
+.baseline{stroke:var(--rule-2);stroke-width:1;stroke-dasharray:3 3}
+.zeroline{stroke:var(--rule-2);stroke-width:1}
+.refline{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:4 3}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fan{fill:var(--series-1);fill-opacity:.16;stroke:none}
+.axis{font-family:var(--mono);font-size:10px;fill:var(--ink-3)}
+.axistitle{font-family:var(--sans);font-size:10.5px;fill:var(--ink-3);letter-spacing:.06em;
+  text-transform:uppercase}
+.barlabel{font-family:var(--sans);font-size:12.5px;fill:var(--ink);font-weight:500}
+.barval{font-family:var(--mono);font-size:12px;fill:var(--ink-2);font-weight:500}
+.bar{stroke:var(--surface);stroke-width:2}
+.barrow:hover .bar,.barrow:focus .bar{fill-opacity:.82}
+.cell{stroke:var(--surface);stroke-width:2}
+.cellval{font-family:var(--mono);font-size:11.5px;fill:var(--ink);font-variant-numeric:tabular-nums}
+.cellg:hover .cell,.cellg:focus .cell{stroke:var(--ink);stroke-width:2}
+.histbar{fill:var(--rule-2)}
+.histbar:hover{fill:var(--ink-3)}
+.marker{stroke:var(--series-1);stroke-width:2.5}
+.markerlabel{font-family:var(--mono);font-size:11px;fill:var(--series-1);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:14px 0 6px;font-family:var(--sans);font-size:12.5px}
+.lg{display:inline-flex;align-items:center;gap:7px;color:var(--ink-2)}
+.sw{width:14px;height:3px;border-radius:2px}
+.crosshair{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule-2);
+  border-radius:6px;padding:8px 11px;font-family:var(--mono);font-size:11.5px;line-height:1.55;
+  box-shadow:var(--shadow);white-space:nowrap;z-index:5;color:var(--ink)}
+.tip .tk{display:flex;align-items:center;gap:6px}
+.tip .tsw{width:9px;height:3px;border-radius:2px;display:inline-block}
+.tip .td{color:var(--ink-3);margin-bottom:4px}
+
+/* details / code */
+.fold{margin:22px 0;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+.fold summary{cursor:pointer;padding:12px 16px;font-family:var(--sans);font-size:13.5px;
+  font-weight:600;color:var(--ink-2)}
+.fold summary:hover{color:var(--ink)}
+.fold[open] summary{border-bottom:1px solid var(--rule)}
+.fold .tablewrap{margin:0;padding:4px 16px 12px}
+.repro{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:20px 22px;margin:26px 0}
+.repro h3{margin-top:0}
+.code{font-family:var(--mono);font-size:12.5px;line-height:1.75;background:var(--surface-2);
+  border-radius:6px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
+.code .cm{color:var(--ink-3)}
+.disclaimer{font-size:12.5px;color:var(--ink-3);border-top:1px solid var(--rule);
+  padding-top:16px;margin-top:30px;max-width:none}
+.muted{color:var(--ink-3);font-size:14px}
+
+@media (max-width:760px){
+  .page{padding:0 16px 60px}
+  .split,.mcols{grid-template-columns:1fr;gap:22px}
+  .specs>div{border-right:0;padding-right:0;margin-right:18px}
+  .rk{min-width:0}
+  .phead{gap:11px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+
+.dot{stroke:var(--surface);stroke-width:2}
+.dot:hover,.dot:focus{stroke:var(--ink)}
+
+</style>
+
+<div class="page">
+  <header class="masthead">
+    <div class="brand"><span class="mark" aria-hidden="true"></span><span>DAPPR Alpha Lab</span></div>
+    <h1>Gamma Rent</h1>
+    <p class="standfirst">Buying Nifty options loses money by default. This study finds the one
+      condition under which it stops losing &mdash; and measures exactly how much implied volatility
+      that edge can afford to pay.</p>
+    <dl class="specs">
+      <div><dt>Strategy</dt><dd class="mono">GR-1</dd></div>
+      <div><dt>Trade</dt><dd class="mono">NIFTY weekly ATM straddle</dd></div>
+      <div><dt>Side</dt><dd class="mono">Long premium</dd></div>
+      <div><dt>Sample</dt><dd class="mono">2009-10-16 → 2026-08-28</dd></div>
+      <div><dt>Weeks</dt><dd class="mono">887</dd></div>
+      <div><dt>Lot size</dt><dd class="mono">75</dd></div>
+    </dl>
+  </header>
+
+  <section class="verdict v-warn" aria-labelledby="verdict-h">
+    <div class="vhead">
+      <div><p class="eyebrow">Deployment decision</p><h2 id="verdict-h">CONDITIONAL GO</h2></div>
+      <div class="vscore"><span class="vnum">8<span class="vden">/10</span></span>
+        <span class="vcap">gates passed</span></div>
+    </div>
+    <p class="vsum">The mechanism is real and it beats a random buyer decisively
+      (<span class="mono">p = 0.0030</span>). Buying a straddle every week returns
+      <b class="mono">-3.7%</b> per trade; gating on compressed volatility turns that to
+      <b class="mono">12.3%</b>, and it holds out of sample at
+      <b class="mono">12.9%</b>. But the margin is thin and one input decides
+      everything: <b>the edge dies once implied volatility exceeds 1.42&times; trailing
+      realised vol.</b> Trade it only with that ratio on screen.</p>
+    <ol class="gates"><li class="gate g-pass">
+      <span class="gnum">1</span>
+      <span class="gbody"><span class="gname">Positive expectancy in the gated regime</span>
+        <span class="gdetail">12.3% mean return on premium</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-fail">
+      <span class="gnum">2</span>
+      <span class="gbody"><span class="gname">Edge is significant at t &gt; 2</span>
+        <span class="gdetail">t = 1.45</span></span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span></li><li class="gate g-pass">
+      <span class="gnum">3</span>
+      <span class="gbody"><span class="gname">Gate flips the sign vs buying every week</span>
+        <span class="gdetail">ungated buying loses, gated buying gains</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-pass">
+      <span class="gnum">4</span>
+      <span class="gbody"><span class="gname">Rent ratio falls monotonically with volatility</span>
+        <span class="gdetail">ordering holds across all five buckets</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-pass">
+      <span class="gnum">5</span>
+      <span class="gbody"><span class="gname">Out-of-sample expectancy positive</span>
+        <span class="gdetail">walk-forward OOS mean 12.9%</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-pass">
+      <span class="gnum">6</span>
+      <span class="gbody"><span class="gname">Majority of OOS folds positive</span>
+        <span class="gdetail">7/9 folds</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-pass">
+      <span class="gnum">7</span>
+      <span class="gbody"><span class="gname">Beats a random-entry buyer at p &lt; 0.05</span>
+        <span class="gdetail">p = 0.0030</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-pass">
+      <span class="gnum">8</span>
+      <span class="gbody"><span class="gname">Breakeven IV above 1.30x realised</span>
+        <span class="gdetail">edge dies at IV = 1.42x trailing RV</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li><li class="gate g-fail">
+      <span class="gnum">9</span>
+      <span class="gbody"><span class="gname">Survives a realistic 12% IV floor</span>
+        <span class="gdetail">edge is negative once IV cannot fall below 12%</span></span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span></li><li class="gate g-pass">
+      <span class="gnum">10</span>
+      <span class="gbody"><span class="gname">Survives 4x slippage</span>
+        <span class="gdetail">positive at 2% per side</span></span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span></li></ol>
+  </section>
+
+  <section class="phase" id="why">
+    <div class="phead"><span class="pnum">01</span><h2>Why option buying loses</h2></div>
+    <p>Index options carry a variance risk premium: implied volatility exceeds subsequently realised
+      volatility most of the time, because sellers demand payment for carrying gap risk. That premium
+      is the seller's income and the buyer's headwind. The data agrees &mdash; buying an ATM weekly
+      straddle every single week for 17 years returns
+      <b class="mono">-3.7%</b> per trade across 439 trades.</p>
+    <p>Most retail Nifty option-buying systems are directional price rules &mdash; supertrend, EMA
+      crossovers, opening-range breakouts &mdash; bolted onto an option. They fail not because the
+      direction call is bad but because <b>nothing in them asks what the option costs.</b> They buy
+      the same instrument at 11% implied volatility and at 22% and treat the two as the same trade.</p>
+  </section>
+
+  <section class="phase" id="reframe">
+    <div class="phead"><span class="pnum">02</span><h2>The reframing</h2></div>
+    <p>An option buyer pays theta by the calendar and gets paid only for variance that actually
+      arrives. Since the premium is priced off implied volatility, the real question is never
+      "will Nifty move?" but:</p>
+
+    <div class="mech">
+      <div class="mrow"><code class="eq">rent ratio = |move delivered| &divide; breakeven move</code></div>
+      <div class="mcols">
+        <div class="mcol m-discard">
+          <span class="mlabel">rent</span>
+          <span class="mdesc">The straddle premium as a fraction of spot &mdash; the move you must
+            make just to get your money back. Scales with implied volatility.</span>
+        </div>
+        <div class="mcol m-keep">
+          <span class="mlabel">delivery</span>
+          <span class="mdesc">The move the market actually produces by expiry. <b>Above 1.0 the
+            trade paid for itself.</b></span>
+        </div>
+      </div>
+    </div>
+
+    <h3>The inversion</h3>
+    <p>Because premium scales with prevailing volatility, the buyer's edge depends on the coming
+      move <em>relative to current volatility</em>, not on its absolute size. In Nifty those two
+      orderings point in opposite directions:</p>
+
+    <div class="tablewrap">
+      <table class="kv wide">
+        <thead><tr><th>Trailing vol percentile</th><th>Weeks</th><th>Mean move</th>
+          <th>Breakeven</th><th>IV ÷ RV</th><th>Rent ratio</th><th>Paid its rent</th></tr></thead>
+        <tbody><tr>
+      <td class="mono">0–20%</td>
+      <td class="mono">172</td>
+      <td class="mono">1.30%</td>
+      <td class="mono">1.17%</td>
+      <td class="mono">1.35</td>
+      <td class="mono pos"><b>1.117</b></td>
+      <td class="mono">50%</td>
+    </tr><tr>
+      <td class="mono">20–40%</td>
+      <td class="mono">191</td>
+      <td class="mono">1.31%</td>
+      <td class="mono">1.33%</td>
+      <td class="mono">1.17</td>
+      <td class="mono pos"><b>1.002</b></td>
+      <td class="mono">39%</td>
+    </tr><tr>
+      <td class="mono">40–60%</td>
+      <td class="mono">131</td>
+      <td class="mono">1.52%</td>
+      <td class="mono">1.64%</td>
+      <td class="mono">1.15</td>
+      <td class="mono neg"><b>0.938</b></td>
+      <td class="mono">40%</td>
+    </tr><tr>
+      <td class="mono">60–80%</td>
+      <td class="mono">130</td>
+      <td class="mono">1.70%</td>
+      <td class="mono">1.87%</td>
+      <td class="mono">1.15</td>
+      <td class="mono neg"><b>0.917</b></td>
+      <td class="mono">36%</td>
+    </tr><tr>
+      <td class="mono">80–100%</td>
+      <td class="mono">159</td>
+      <td class="mono">1.89%</td>
+      <td class="mono">2.65%</td>
+      <td class="mono">1.15</td>
+      <td class="mono neg"><b>0.722</b></td>
+      <td class="mono">25%</td>
+    </tr></tbody>
+      </table>
+    </div>
+
+    <p>Read the <b>mean move</b> column and you would buy volatility after violence &mdash; the
+      absolute move is larger there (1.89% vs 1.30%).
+      Read the <b>rent ratio</b> column, which is the option buyer's actual economics, and the
+      instruction reverses: 1.12 after calm against
+      0.72 after violence.</p>
+    <p class="aside">This is why no price-only indicator can find this trade. The signal is not in
+      the price series at all &mdash; it is in the relationship between the coming move and what you
+      are charged for it.</p>
+  </section>
+
+  <section class="phase" id="gate">
+    <div class="phead"><span class="pnum">03</span><h2>The gate flips the sign</h2></div>
+    <p>Mean net return on premium outlay, by entry rule. Everything else &mdash; pricing, sizing,
+      costs, exits &mdash; is identical across the three.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 144" class="chart" role="list">
+      <line class="zeroline" x1="581.4" y1="0" x2="581.4" y2="120"/>
+      <g class="barrow" tabindex="0" role="listitem"
+          aria-label="Compressed vol only: 12.3%, the strategy — n=101, t=1.45">
+        <text class="barlabel" x="210" y="25" text-anchor="end">Compressed vol only</text>
+        <rect class="bar" x="581.4" y="6" width="97.1" height="30"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="686.5" y="25" text-anchor="start">12.3%</text>
+        <title>the strategy — n=101, t=1.45</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="Every week: -3.7%, the control: buy premium unconditionally — n=439, t=-0.97">
+        <text class="barlabel" x="210" y="63" text-anchor="end">Every week</text>
+        <rect class="bar" x="551.9" y="44" width="29.5" height="30"
+              rx="3" style="fill:var(--fail)"/>
+        <text class="barval" x="543.9" y="63" text-anchor="end">-3.7%</text>
+        <title>the control: buy premium unconditionally — n=439, t=-0.97</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="High volatility only: -35.2%, the gate inverted — n=87, t=-5.49">
+        <text class="barlabel" x="210" y="101" text-anchor="end">High volatility only</text>
+        <rect class="bar" x="302.7" y="82" width="278.7" height="30"
+              rx="3" style="fill:var(--fail)"/>
+        <text class="barval" x="294.7" y="101" text-anchor="end">-35.2%</text>
+        <title>the gate inverted — n=87, t=-5.49</title>
+      </g>
+    </svg></div></figure>
+    <div class="tiles">
+      <div class="tile t-good">
+    <div class="tv">12.3%</div>
+    <div class="tl">Compressed regime</div>
+    <div class="tn">101 trades, win rate 50%</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">-3.7%</div>
+    <div class="tl">Every week</div>
+    <div class="tn">439 trades — the default outcome</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">-35.2%</div>
+    <div class="tl">High-volatility weeks</div>
+    <div class="tn">t = -5.49 — significantly negative</div>
+  </div>
+    </div>
+    <p>The inverted gate is the strongest single number in the study: buying premium into high
+      realised volatility loses <b class="mono">35.2%</b> per trade at
+      <span class="mono">t = -5.49</span>. That is not noise, and it is exactly
+      what the rent ratio predicts.</p>
+  </section>
+
+  <section class="phase" id="economics">
+    <div class="phead"><span class="pnum">04</span><h2>What a weekly straddle actually costs</h2></div>
+    <p>At a spot of 25,000 and seven days to expiry, priced with Black-Scholes and settled against
+      887 weeks of real Nifty history:</p>
+    <div class="tablewrap">
+      <table class="kv wide">
+        <thead><tr><th>Implied vol</th><th>Premium (pts)</th><th>Breakeven move</th>
+          <th>Weeks that cleared it</th></tr></thead>
+        <tbody><tr>
+      <td class="mono">9%</td>
+      <td class="mono">250</td>
+      <td class="mono">1.00%</td>
+      <td class="mono">60%</td>
+    </tr><tr>
+      <td class="mono">10%</td>
+      <td class="mono">277</td>
+      <td class="mono">1.11%</td>
+      <td class="mono">55%</td>
+    </tr><tr>
+      <td class="mono">11%</td>
+      <td class="mono">305</td>
+      <td class="mono">1.22%</td>
+      <td class="mono">50%</td>
+    </tr><tr>
+      <td class="mono">12%</td>
+      <td class="mono">332</td>
+      <td class="mono">1.33%</td>
+      <td class="mono">47%</td>
+    </tr><tr>
+      <td class="mono">14%</td>
+      <td class="mono">387</td>
+      <td class="mono">1.55%</td>
+      <td class="mono">40%</td>
+    </tr><tr>
+      <td class="mono">16%</td>
+      <td class="mono">442</td>
+      <td class="mono">1.77%</td>
+      <td class="mono">34%</td>
+    </tr><tr>
+      <td class="mono">20%</td>
+      <td class="mono">553</td>
+      <td class="mono">2.21%</td>
+      <td class="mono">24%</td>
+    </tr></tbody>
+      </table>
+    </div>
+    <p>The whole game is visible in that last column. At 10% implied volatility slightly more than
+      half of Nifty weeks clear the breakeven; by 16% only a third do, and by 20% only a quarter.
+      Every point of implied volatility you pay moves the bar further from you.</p>
+
+    <h3>Friction is not the problem</h3>
+    <div class="split">
+      <div class="tablewrap">
+        <table class="kv wide">
+          <thead><tr><th>Lots</th><th>Quantity</th><th>Round trip</th></tr></thead>
+          <tbody><tr><td class="mono">1</td>
+      <td class="mono">75</td>
+      <td class="mono">0.83%</td></tr><tr><td class="mono">5</td>
+      <td class="mono">375</td>
+      <td class="mono">0.69%</td></tr><tr><td class="mono">20</td>
+      <td class="mono">1,500</td>
+      <td class="mono">0.67%</td></tr><tr><td class="mono">50</td>
+      <td class="mono">3,750</td>
+      <td class="mono">0.66%</td></tr></tbody>
+        </table>
+      </div>
+      <p class="aside">Round-trip cost as a fraction of premium, including the charge most backtests
+        miss: <b>STT on an option left to expire in the money is levied on intrinsic value, not
+        premium</b>, and a straddle held to expiry always has one in-the-money leg. Brokerage is flat
+        per order, so the percentage cost falls with size. Even at four times the modelled slippage
+        the edge survives &mdash; friction was never the binding constraint.</p>
+    </div>
+  </section>
+
+  <section class="phase" id="breakeven">
+    <div class="phead"><span class="pnum">05</span><h2>The number that decides it</h2></div>
+    <p>No India VIX series was reachable for this study, so implied volatility had to be modelled as
+      <span class="mono">max(floor, multiple &times; realised vol)</span>. That makes a P&amp;L figure
+      the wrong headline. The right one is the <b>breakeven</b>: how rich can the option get before
+      the edge disappears?</p>
+
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 250" class="chart" role="img"
+         aria-label="Mean return on premium against Implied vol as a multiple of trailing realised vol">
+      <line class="grid" x1="56" y1="202.2" x2="740" y2="202.2"/>
+      <text class="axis" x="48" y="205.7" text-anchor="end">-20%</text><line class="grid" x1="56" y1="112.4" x2="740" y2="112.4"/>
+      <text class="axis" x="48" y="115.9" text-anchor="end">0%</text><line class="grid" x1="56" y1="22.7" x2="740" y2="22.7"/>
+      <text class="axis" x="48" y="26.2" text-anchor="end">20%</text>
+      <line class="zeroline" x1="56" y1="112.4" x2="740" y2="112.4"/>
+      <path class="ln" style="stroke:var(--series-2)" d="M56.0 36.2 L141.5 48.3 L184.2 57.4 L227.0 66.7 L312.5 85.9 L398.0 107.5 L483.5 127.6 L569.0 147.9 L740.0 187.8"/>
+      <g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.00×: 17%">
+        <circle class="dot" cx="56.0" cy="36.2" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.00× &#8594; 17%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.10×: 14%">
+        <circle class="dot" cx="141.5" cy="48.3" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.10× &#8594; 14%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.15×: 12%">
+        <circle class="dot" cx="184.2" cy="57.4" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.15× &#8594; 12%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.20×: 10%">
+        <circle class="dot" cx="227.0" cy="66.7" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.20× &#8594; 10%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.30×: 6%">
+        <circle class="dot" cx="312.5" cy="85.9" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.30× &#8594; 6%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.40×: 1%">
+        <circle class="dot" cx="398.0" cy="107.5" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.40× &#8594; 1%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.50×: -3%">
+        <circle class="dot" cx="483.5" cy="127.6" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.50× &#8594; -3%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.60×: -8%">
+        <circle class="dot" cx="569.0" cy="147.9" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.60× &#8594; -8%</title></g><g tabindex="0" role="img" aria-label="Implied vol as a multiple of trailing realised vol 1.80×: -17%">
+        <circle class="dot" cx="740.0" cy="187.8" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied vol as a multiple of trailing realised vol = 1.80× &#8594; -17%</title></g><line class="marker" x1="419.0" y1="18" x2="419.0" y2="206"/>
+         <text class="markerlabel" x="419.0" y="14" text-anchor="middle">breakeven 1.42×</text><text class="axis" x="56.0" y="226" text-anchor="middle">1.00×</text><text class="axis" x="141.5" y="226" text-anchor="middle">1.10×</text><text class="axis" x="227.0" y="226" text-anchor="middle">1.20×</text><text class="axis" x="312.5" y="226" text-anchor="middle">1.30×</text><text class="axis" x="398.0" y="226" text-anchor="middle">1.40×</text><text class="axis" x="483.5" y="226" text-anchor="middle">1.50×</text><text class="axis" x="569.0" y="226" text-anchor="middle">1.60×</text><text class="axis" x="740.0" y="226" text-anchor="middle">1.80×</text>
+      <text class="axistitle" x="398" y="244" text-anchor="middle">Implied vol as a multiple of trailing realised vol</text>
+    </svg></div></figure>
+
+    <div class="tiles">
+      <div class="tile t-good">
+    <div class="tv">1.42×</div>
+    <div class="tl">Breakeven IV multiple</div>
+    <div class="tn">edge dies above this</div>
+  </div>
+      <div class="tile">
+    <div class="tv">1.35</div>
+    <div class="tl">Modelled IV ÷ RV when compressed</div>
+    <div class="tn">what the strategy already pays</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">5%</div>
+    <div class="tl">Margin of safety</div>
+    <div class="tn">thinner than it looks</div>
+  </div>
+    </div>
+
+    <p><b>This is the whole result in one line.</b> The strategy can afford implied volatility up to
+      <span class="mono">1.42&times;</span> trailing realised vol. In the compressed
+      regime it targets, the model already charges it
+      <span class="mono">1.35&times;</span> &mdash; because implied volatility does not
+      fall as far as realised volatility does. The gap between those two numbers is the entire edge.</p>
+
+    <h3>The floor that kills it</h3>
+    <p>India VIX rarely prints below 10&ndash;11 even when realised volatility is 7&ndash;8. That floor
+      bites hardest in exactly the regime this strategy targets, so the sensitivity to it is the
+      sensitivity that matters:</p>
+
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 250" class="chart" role="img"
+         aria-label="Mean return on premium against Implied-volatility floor">
+      <line class="grid" x1="56" y1="171.7" x2="740" y2="171.7"/>
+      <text class="axis" x="48" y="175.2" text-anchor="end">-20%</text><line class="grid" x1="56" y1="119.7" x2="740" y2="119.7"/>
+      <text class="axis" x="48" y="123.2" text-anchor="end">0%</text><line class="grid" x1="56" y1="67.6" x2="740" y2="67.6"/>
+      <text class="axis" x="48" y="71.1" text-anchor="end">20%</text>
+      <line class="zeroline" x1="56" y1="119.7" x2="740" y2="119.7"/>
+      <path class="ln" style="stroke:var(--series-2)" d="M56.0 36.2 L398.0 56.4 L483.5 87.7 L526.3 105.5 L569.0 125.1 L611.8 143.2 L654.5 160.1 L740.0 187.8"/>
+      <g tabindex="0" role="img" aria-label="Implied-volatility floor 0%: 32%">
+        <circle class="dot" cx="56.0" cy="36.2" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied-volatility floor = 0% &#8594; 32%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 8%: 24%">
+        <circle class="dot" cx="398.0" cy="56.4" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied-volatility floor = 8% &#8594; 24%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 10%: 12%">
+        <circle class="dot" cx="483.5" cy="87.7" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied-volatility floor = 10% &#8594; 12%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 11%: 5%">
+        <circle class="dot" cx="526.3" cy="105.5" r="4"
+                style="fill:var(--series-1)"/>
+        <title>Implied-volatility floor = 11% &#8594; 5%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 12%: -2%">
+        <circle class="dot" cx="569.0" cy="125.1" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied-volatility floor = 12% &#8594; -2%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 13%: -9%">
+        <circle class="dot" cx="611.8" cy="143.2" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied-volatility floor = 13% &#8594; -9%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 14%: -16%">
+        <circle class="dot" cx="654.5" cy="160.1" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied-volatility floor = 14% &#8594; -16%</title></g><g tabindex="0" role="img" aria-label="Implied-volatility floor 16%: -26%">
+        <circle class="dot" cx="740.0" cy="187.8" r="4"
+                style="fill:var(--fail)"/>
+        <title>Implied-volatility floor = 16% &#8594; -26%</title></g><line class="marker" x1="557.2" y1="18" x2="557.2" y2="206"/>
+         <text class="markerlabel" x="557.2" y="14" text-anchor="middle">breakeven 11.7%</text><text class="axis" x="56.0" y="226" text-anchor="middle">0%</text><text class="axis" x="398.0" y="226" text-anchor="middle">8%</text><text class="axis" x="483.5" y="226" text-anchor="middle">10%</text><text class="axis" x="569.0" y="226" text-anchor="middle">12%</text><text class="axis" x="654.5" y="226" text-anchor="middle">14%</text><text class="axis" x="740.0" y="226" text-anchor="middle">16%</text>
+      <text class="axistitle" x="398" y="244" text-anchor="middle">Implied-volatility floor</text>
+    </svg></div></figure>
+
+    <p>The edge survives a floor of 11.7% and no higher. At the
+      12% floor a cautious reader would assume, expectancy is
+      <b class="mono">-2.1%</b> &mdash; negative. <b>This is the failed
+      gate, and it is failed on an assumption rather than on evidence</b>, because the evidence
+      (a live India VIX series) was not obtainable here. Anyone with a terminal can settle it in a
+      minute, and the Pine script shipped alongside this report does exactly that.</p>
+  </section>
+
+  <section class="phase" id="validation">
+    <div class="phead"><span class="pnum">06</span><h2>Does it hold up?</h2></div>
+
+    <h3>Out of sample</h3>
+    <p>Rolling walk-forward, 9 folds, five years of training and one year of testing,
+      in two arms &mdash; one that re-selects parameters every fold from 16
+      configurations and one that never re-selects at all.</p>
+    <div class="tiles">
+      <div class="tile t-good">
+    <div class="tv">12.9%</div>
+    <div class="tl">Frozen parameters — OOS</div>
+    <div class="tn">7/9 folds positive, 54 trades</div>
+  </div>
+      <div class="tile">
+    <div class="tv">11.1%</div>
+    <div class="tl">Re-optimised each fold — OOS</div>
+    <div class="tn">6/9 folds positive, 90 trades</div>
+  </div>
+      <div class="tile">
+    <div class="tv">12.3%</div>
+    <div class="tl">Full sample, in sample</div>
+    <div class="tn">for comparison</div>
+  </div>
+    </div>
+    <p>The frozen arm again matches or beats the adaptive one, as it did in this lab's previous
+      study. On a thin trade count, re-selecting parameters buys noise.</p>
+    <details class="fold"><summary>All 9 out-of-sample windows</summary>
+      <div class="tablewrap"><table class="kv wide">
+        <thead><tr><th>Test window</th><th>Mean return on premium</th><th>Trades</th></tr></thead>
+        <tbody><tr>
+      <td class="mono">2016-12-23 → 2017-12-15</td>
+      <td class="mono neg">-15.7%</td>
+      <td class="mono">13</td>
+    </tr><tr>
+      <td class="mono">2017-12-22 → 2018-12-07</td>
+      <td class="mono pos">51.1%</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2018-12-14 → 2019-12-06</td>
+      <td class="mono neg">-18.6%</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2019-12-13 → 2020-12-04</td>
+      <td class="mono pos">3.7%</td>
+      <td class="mono">3</td>
+    </tr><tr>
+      <td class="mono">2020-12-11 → 2021-12-03</td>
+      <td class="mono pos">76.0%</td>
+      <td class="mono">5</td>
+    </tr><tr>
+      <td class="mono">2021-12-10 → 2022-12-02</td>
+      <td class="mono pos">14.9%</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2022-12-09 → 2023-12-01</td>
+      <td class="mono pos">15.2%</td>
+      <td class="mono">13</td>
+    </tr><tr>
+      <td class="mono">2023-12-08 → 2024-11-29</td>
+      <td class="mono pos">5.1%</td>
+      <td class="mono">7</td>
+    </tr><tr>
+      <td class="mono">2024-12-06 → 2025-11-28</td>
+      <td class="mono pos">15.4%</td>
+      <td class="mono">3</td>
+    </tr></tbody></table></div></details>
+
+    <h3>Could a random buyer have done this?</h3>
+    <p>2,000 runs buy straddles on randomly chosen weeks at the same
+      frequency as the strategy, with identical pricing, sizing and costs. This is the distribution
+      an uninformed buyer faces.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 230" class="chart">
+      <g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe -0.39">
+        <rect class="histbar" x="46.0" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe -0.39</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe -0.36">
+        <rect class="histbar" x="72.8" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe -0.36</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe -0.34">
+        <rect class="histbar" x="99.5" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe -0.34</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe -0.31">
+        <rect class="histbar" x="126.3" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe -0.31</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe -0.28">
+        <rect class="histbar" x="153.1" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe -0.28</title></g><g tabindex="0" role="img" aria-label="2 of 2000 random runs near Sharpe -0.25">
+        <rect class="histbar" x="179.8" y="195.1" width="24.8"
+              height="0.9" rx="2"/>
+        <title>2 of 2000 random-signal runs near Sharpe -0.25</title></g><g tabindex="0" role="img" aria-label="6 of 2000 random runs near Sharpe -0.23">
+        <rect class="histbar" x="206.6" y="193.2" width="24.8"
+              height="2.8" rx="2"/>
+        <title>6 of 2000 random-signal runs near Sharpe -0.23</title></g><g tabindex="0" role="img" aria-label="29 of 2000 random runs near Sharpe -0.20">
+        <rect class="histbar" x="233.4" y="182.4" width="24.8"
+              height="13.6" rx="2"/>
+        <title>29 of 2000 random-signal runs near Sharpe -0.20</title></g><g tabindex="0" role="img" aria-label="61 of 2000 random runs near Sharpe -0.17">
+        <rect class="histbar" x="260.2" y="167.3" width="24.8"
+              height="28.7" rx="2"/>
+        <title>61 of 2000 random-signal runs near Sharpe -0.17</title></g><g tabindex="0" role="img" aria-label="140 of 2000 random runs near Sharpe -0.15">
+        <rect class="histbar" x="286.9" y="130.2" width="24.8"
+              height="65.8" rx="2"/>
+        <title>140 of 2000 random-signal runs near Sharpe -0.15</title></g><g tabindex="0" role="img" aria-label="250 of 2000 random runs near Sharpe -0.12">
+        <rect class="histbar" x="313.7" y="78.4" width="24.8"
+              height="117.6" rx="2"/>
+        <title>250 of 2000 random-signal runs near Sharpe -0.12</title></g><g tabindex="0" role="img" aria-label="361 of 2000 random runs near Sharpe -0.09">
+        <rect class="histbar" x="340.5" y="26.2" width="24.8"
+              height="169.8" rx="2"/>
+        <title>361 of 2000 random-signal runs near Sharpe -0.09</title></g><g tabindex="0" role="img" aria-label="370 of 2000 random runs near Sharpe -0.06">
+        <rect class="histbar" x="367.2" y="22.0" width="24.8"
+              height="174.0" rx="2"/>
+        <title>370 of 2000 random-signal runs near Sharpe -0.06</title></g><g tabindex="0" role="img" aria-label="313 of 2000 random runs near Sharpe -0.04">
+        <rect class="histbar" x="394.0" y="48.8" width="24.8"
+              height="147.2" rx="2"/>
+        <title>313 of 2000 random-signal runs near Sharpe -0.04</title></g><g tabindex="0" role="img" aria-label="231 of 2000 random runs near Sharpe -0.01">
+        <rect class="histbar" x="420.8" y="87.4" width="24.8"
+              height="108.6" rx="2"/>
+        <title>231 of 2000 random-signal runs near Sharpe -0.01</title></g><g tabindex="0" role="img" aria-label="129 of 2000 random runs near Sharpe 0.02">
+        <rect class="histbar" x="447.5" y="135.3" width="24.8"
+              height="60.7" rx="2"/>
+        <title>129 of 2000 random-signal runs near Sharpe 0.02</title></g><g tabindex="0" role="img" aria-label="56 of 2000 random runs near Sharpe 0.04">
+        <rect class="histbar" x="474.3" y="169.7" width="24.8"
+              height="26.3" rx="2"/>
+        <title>56 of 2000 random-signal runs near Sharpe 0.04</title></g><g tabindex="0" role="img" aria-label="35 of 2000 random runs near Sharpe 0.07">
+        <rect class="histbar" x="501.1" y="179.5" width="24.8"
+              height="16.5" rx="2"/>
+        <title>35 of 2000 random-signal runs near Sharpe 0.07</title></g><g tabindex="0" role="img" aria-label="12 of 2000 random runs near Sharpe 0.10">
+        <rect class="histbar" x="527.8" y="190.4" width="24.8"
+              height="5.6" rx="2"/>
+        <title>12 of 2000 random-signal runs near Sharpe 0.10</title></g><g tabindex="0" role="img" aria-label="4 of 2000 random runs near Sharpe 0.13">
+        <rect class="histbar" x="554.6" y="194.1" width="24.8"
+              height="1.9" rx="2"/>
+        <title>4 of 2000 random-signal runs near Sharpe 0.13</title></g><g tabindex="0" role="img" aria-label="1 of 2000 random runs near Sharpe 0.15">
+        <rect class="histbar" x="581.4" y="195.5" width="24.8"
+              height="0.5" rx="2"/>
+        <title>1 of 2000 random-signal runs near Sharpe 0.15</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe 0.18">
+        <rect class="histbar" x="608.2" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe 0.18</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe 0.21">
+        <rect class="histbar" x="634.9" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe 0.21</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe 0.23">
+        <rect class="histbar" x="661.7" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe 0.23</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe 0.26">
+        <rect class="histbar" x="688.5" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe 0.26</title></g><g tabindex="0" role="img" aria-label="0 of 2000 random runs near Sharpe 0.29">
+        <rect class="histbar" x="715.2" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 2000 random-signal runs near Sharpe 0.29</title></g>
+      <line class="marker" x1="565.3" y1="16" x2="565.3" y2="196"/>
+      <text class="markerlabel" x="565.3" y="12" text-anchor="end">observed 12.3%</text>
+      <text class="axis" x="49.2" y="220" text-anchor="middle">-0.4</text><text class="axis" x="246.7" y="220" text-anchor="middle">-0.2</text><text class="axis" x="444.2" y="220" text-anchor="middle">0.0</text><text class="axis" x="641.6" y="220" text-anchor="middle">0.2</text>
+      <text class="axistitle" x="394" y="208" text-anchor="middle" opacity="0">.</text>
+    </svg></div></figure>
+    <div class="tiles">
+      <div class="tile t-good">
+    <div class="tv">0.0030</div>
+    <div class="tl">Permutation p-value</div>
+    <div class="tn">the strategy clears the null</div>
+  </div>
+      <div class="tile">
+    <div class="tv">3.21σ</div>
+    <div class="tl">Above the null mean</div>
+    <div class="tn">null -6.5% ± 5.9%</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">1.45</div>
+    <div class="tl">Per-trade t-statistic</div>
+    <div class="tn">below 2 — see note</div>
+  </div>
+    </div>
+    <p><b>The two significance numbers disagree, and the disagreement is informative.</b> The
+      per-trade t-statistic is only <span class="mono">1.45</span>, which fails the
+      pre-registered gate. But a t-test assumes roughly symmetric returns, and long-premium payoffs
+      are violently right-skewed &mdash; a handful of large moves carry the result, which inflates the
+      standard error and drags the t-statistic down. The permutation test makes no such assumption:
+      it compares the strategy against random buyers with <em>exactly the same skew</em>, and there it
+      clears at <span class="mono">p = 0.0030</span>. For this payoff shape the
+      permutation test is the more trustworthy of the two, and the t-gate should be read as a caution
+      about sample size rather than as evidence of no effect.</p>
+
+    <h3>Path risk</h3>
+    <p>5,000 bootstrap resamples of the out-of-sample trade sequence,
+      compounded at the strategy's 2% premium allocation.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 240" class="chart" role="img"
+         aria-label="Monte Carlo equity fan, 5th to 95th percentile band with median path">
+      <line class="grid" x1="52" y1="173.4" x2="742" y2="173.4"/>
+      <text class="axis" x="44" y="176.9" text-anchor="end">1.00x</text><line class="grid" x1="52" y1="91.2" x2="742" y2="91.2"/>
+      <text class="axis" x="44" y="94.7" text-anchor="end">1.20x</text>
+      <path class="fan" d="M52.0 173.4 L64.8 160.8 L77.6 149.1 L90.3 145.7 L103.1 141.0 L115.9 139.3 L128.7 138.7 L141.4 142.9 L154.2 141.1 L167.0 134.2 L179.8 129.6 L192.6 119.5 L205.3 117.9 L218.1 116.5 L230.9 109.8 L243.7 110.4 L256.4 113.1 L269.2 111.8 L282.0 104.0 L294.8 106.4 L307.6 105.8 L320.3 95.5 L333.1 100.8 L345.9 80.3 L358.7 79.2 L371.4 74.7 L384.2 80.0 L397.0 73.0 L409.8 76.9 L422.6 69.5 L435.3 70.7 L448.1 67.2 L460.9 64.7 L473.7 57.8 L486.4 55.2 L499.2 63.6 L512.0 64.4 L524.8 65.6 L537.6 59.7 L550.3 61.2 L563.1 55.2 L575.9 51.4 L588.7 51.3 L601.4 42.8 L614.2 40.3 L627.0 43.7 L639.8 40.8 L652.6 34.1 L665.3 27.3 L678.1 21.4 L690.9 20.2 L703.7 27.5 L716.4 15.3 L729.2 15.6 L742.0 14.0 L742.0 192.8 L729.2 190.9 L716.4 190.8 L703.7 191.8 L690.9 193.1 L678.1 196.7 L665.3 193.6 L652.6 193.7 L639.8 192.1 L627.0 195.9 L614.2 193.0 L601.4 193.4 L588.7 189.9 L575.9 195.5 L563.1 192.5 L550.3 193.0 L537.6 198.8 L524.8 202.6 L512.0 197.4 L499.2 196.8 L486.4 200.0 L473.7 198.3 L460.9 198.6 L448.1 202.6 L435.3 199.5 L422.6 201.9 L409.8 202.8 L397.0 202.4 L384.2 202.8 L371.4 201.5 L358.7 208.3 L345.9 211.2 L333.1 209.0 L320.3 210.0 L307.6 212.0 L294.8 207.7 L282.0 205.1 L269.2 200.2 L256.4 199.6 L243.7 201.3 L230.9 200.1 L218.1 203.3 L205.3 203.4 L192.6 201.0 L179.8 200.2 L167.0 199.0 L154.2 197.0 L141.4 193.0 L128.7 193.0 L115.9 189.7 L103.1 188.3 L90.3 186.4 L77.6 183.9 L64.8 180.2 L52.0 173.4 Z"/>
+      <path class="ln" style="stroke:var(--series-1)" d="M52.0 173.4 L64.8 173.3 L77.6 172.1 L90.3 171.2 L103.1 169.1 L115.9 170.2 L128.7 169.7 L141.4 166.1 L154.2 163.9 L167.0 161.8 L179.8 162.4 L192.6 162.4 L205.3 162.6 L218.1 161.8 L230.9 162.2 L243.7 160.4 L256.4 163.0 L269.2 160.2 L282.0 157.5 L294.8 157.3 L307.6 157.7 L320.3 157.6 L333.1 156.7 L345.9 154.0 L358.7 153.4 L371.4 153.7 L384.2 151.3 L397.0 152.4 L409.8 151.3 L422.6 144.1 L435.3 144.1 L448.1 144.8 L460.9 146.0 L473.7 144.6 L486.4 145.2 L499.2 140.3 L512.0 139.0 L524.8 139.3 L537.6 133.5 L550.3 133.3 L563.1 133.8 L575.9 134.4 L588.7 135.6 L601.4 134.8 L614.2 134.7 L627.0 134.6 L639.8 131.2 L652.6 135.0 L665.3 131.9 L678.1 127.3 L690.9 133.1 L703.7 127.9 L716.4 125.5 L729.2 126.5 L742.0 130.1"/>
+      <line class="baseline" x1="52" y1="173.4" x2="742" y2="173.4"/>
+      <text class="axis" x="52" y="232" text-anchor="start">trade 0</text>
+      <text class="axis" x="742" y="232" text-anchor="end">trade 54</text>
+    </svg></div></figure>
+    <div class="tiles">
+      <div class="tile">
+    <div class="tv">13.7%</div>
+    <div class="tl">Median outcome</div>
+    <div class="tn">5th pct -6.3%, 95th 40.2%</div>
+  </div>
+      <div class="tile">
+    <div class="tv">-7.4%</div>
+    <div class="tl">Median max drawdown</div>
+    <div class="tn">worst path -27.2%</div>
+  </div>
+      <div class="tile">
+    <div class="tv">14.5%</div>
+    <div class="tl">Probability of loss</div>
+    <div class="tn">P(drawdown &gt; 30%) = 0.0%</div>
+  </div>
+    </div>
+    <p class="aside">Capping premium outlay at 2% of equity per trade is
+      what keeps this tail tight. A long straddle can lose 100% of its premium and regularly does;
+      the position sizing, not the signal, is what stops that from mattering.</p>
+  </section>
+
+  <section class="phase" id="use">
+    <div class="phead"><span class="pnum">07</span><h2>The rule, and how to check it</h2></div>
+
+    <div class="rules">
+      <div class="rule r-follow"><span class="rk">1 · Regime</span>
+        <span class="rv">8-week realised vol in its <b>bottom 20%</b>
+          against the trailing 104 weeks</span></div>
+      <div class="rule r-follow"><span class="rk">2 · Price</span>
+        <span class="rv">India VIX &divide; realised vol below <b>1.42&times;</b>
+          &mdash; the gate this study could not test</span></div>
+      <div class="rule r-flat"><span class="rk">3 · Trade</span>
+        <span class="rv">Buy the ATM weekly straddle, premium capped at
+          <b>2%</b> of equity, whole lots, hold to expiry</span></div>
+      <div class="rule r-fade"><span class="rk">Otherwise</span>
+        <span class="rv">Stand aside. The strategy trades roughly one week in nine.</span></div>
+    </div>
+
+    <p>Gate 2 is the one that decides whether any of this is live, and it is the one gate this
+      environment could not evaluate &mdash; no India VIX series was reachable. TradingView has it.
+      The Pine script in <span class="mono">research/pine/GAMMA-RENT-nifty.pine</span> reads
+      <span class="mono">NSE:INDIAVIX</span> directly, computes the live IV&divide;RV ratio against
+      the 1.42&times; breakeven measured here, and refuses the trade when the
+      option is too rich. <b>Run that before trusting any of these numbers.</b></p>
+
+    <div class="split">
+      <div>
+        <h3>What is solid</h3>
+        <ul class="ul">
+          <li><b>The rent ratio ordering.</b> Monotonic across all five volatility buckets over
+            887 weeks.</li>
+          <li><b>The sign flip.</b> -3.7% ungated to
+            12.3% gated, and -35.2% inverted at
+            t = -5.49.</li>
+          <li><b>It beats a random buyer</b> at p = 0.0030, and survives out of
+            sample with frozen parameters.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>What is not</h3>
+        <ul class="ul">
+          <li><b>Implied volatility is assumed, not observed.</b> The single largest caveat, and the
+            reason the breakeven is the deliverable instead of a P&amp;L.</li>
+          <li><b>The margin is thin.</b> 1.35&times; paid against a
+            1.42&times; breakeven leaves little room.</li>
+          <li><b>Weekly bars on an ETF proxy.</b> No intraweek timing, no real option chain, no smile,
+            and one 1:10 split that had to be repaired by hand.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>What would settle it</h3>
+    <ol class="ul numbered">
+      <li><b>A real India VIX history.</b> Replace the modelled IV with the actual series and rerun.
+        Every number in section 05 becomes an observation instead of an assumption, and gate 9
+        resolves one way or the other.</li>
+      <li><b>Real weekly ATM option prices.</b> India VIX is a 30-day measure; a 7-day option trades
+        its own point on the curve. The term-structure difference could move the breakeven either way.</li>
+      <li><b>Daily bars.</b> 101 trades is the binding statistical constraint. Daily data would
+        allow entry timing within the week and multiply the sample.</li>
+    </ol>
+
+    <div class="repro">
+      <h3>Reproduce every number here</h3>
+      <pre class="code"><code>cd research/alpha-lab
+npm install
+npx tsx src/options/cli.ts   <span class="cm"># this study → out/nifty-report.html</span>
+npm test                     <span class="cm"># 50 tests, incl. option pricing and look-ahead</span></code></pre>
+      <p class="aside">Runtime 0.4s. Underlying is NIFTYBEES weekly,
+        split-repaired. Generated 2026-08-31 21:24 UTC.</p>
+    </div>
+
+    <p class="disclaimer">Research output, not investment advice. Option buyers can lose the entire
+      premium and frequently do. Backtested results are hypothetical, implied volatility here is
+      modelled rather than observed, and tax and brokerage rates change &mdash; verify all of them
+      against your own contract notes before risking capital.</p>
+  </section>
+</div>
+<script>
+
+(function(){
+  document.querySelectorAll('.fig').forEach(function(fig){
+    var holder = fig.querySelector('.chart-data');
+    if(!holder) return;
+    var cfg; try{ cfg = JSON.parse(holder.textContent); }catch(e){ return; }
+    var svg = fig.querySelector('svg');
+    var tip = fig.querySelector('.tip');
+    var layer = fig.querySelector('.hoverlayer');
+    var cross = fig.querySelector('.crosshair');
+    var hit = fig.querySelector('.hit');
+    if(!svg || !tip || !hit) return;
+
+    var n = cfg.dates.length;
+    function idxFromEvent(ev){
+      var r = svg.getBoundingClientRect();
+      var sx = (ev.clientX - r.left) / r.width * svg.viewBox.baseVal.width;
+      var f = (sx - cfg.l) / cfg.w;
+      return Math.max(0, Math.min(n - 1, Math.round(f * (n - 1))));
+    }
+    function show(ev){
+      var i = idxFromEvent(ev);
+      var x = cfg.l + (i/(n-1)) * cfg.w;
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x);
+      layer.hidden = false;
+      var rows = cfg.series.map(function(s){
+        var v = s.values[i];
+        var txt = (v === null || v === undefined || isNaN(v)) ? '--'
+          : '$' + Math.round(v).toLocaleString('en-US');
+        return '<div class="tk"><span class="tsw" style="background:var(' + s.token + ')"></span>'
+          + s.name + ' &nbsp;<b>' + txt + '</b></div>';
+      }).join('');
+      tip.innerHTML = '<div class="td">' + cfg.dates[i] + '</div>' + rows;
+      tip.hidden = false;
+      var wrap = fig.querySelector('.chart-wrap').getBoundingClientRect();
+      var px = (x / svg.viewBox.baseVal.width) * wrap.width;
+      var tw = tip.offsetWidth;
+      tip.style.left = Math.max(4, Math.min(wrap.width - tw - 4, px - tw/2)) + 'px';
+      tip.style.top = '8px';
+    }
+    function hide(){ tip.hidden = true; layer.hidden = true; }
+    hit.addEventListener('mousemove', show);
+    hit.addEventListener('mouseleave', hide);
+    hit.addEventListener('touchmove', function(e){ if(e.touches[0]) show(e.touches[0]); }, {passive:true});
+    hit.addEventListener('touchend', hide);
+  });
+})();
+
+</script>
