@@ -1,0 +1,1189 @@
+<title>Idiosyncratic Residual Momentum</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;500;700&display=swap">
+<style>
+
+:root{
+  --paper:#F2F4F3; --surface:#FBFCFB; --surface-2:#E9EDEB;
+  --ink:#10171A; --ink-2:#4B5B60; --ink-3:#77878C;
+  --rule:#D3DBD9; --rule-2:#BFC9C7;
+  --series-1:#009382; --series-2:#4A5CB8;
+  --pass:#1F7A4D; --fail:#B3402A; --warn:#8F6417;
+  --pass-bg:#E4F0E9; --fail-bg:#F7E5E1; --warn-bg:#F6EEDF;
+  --accent-soft:#DCEDE9;
+  --shadow:0 1px 2px rgba(16,23,26,.06),0 8px 24px -12px rgba(16,23,26,.18);
+  --sans:'Archivo',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --serif:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --paper:#0C1214; --surface:#131B1E; --surface-2:#1A2427;
+    --ink:#E6EDEB; --ink-2:#A0B2B4; --ink-3:#75898C;
+    --rule:#243134; --rule-2:#33454A;
+    --series-1:#1FA894; --series-2:#6A83D8;
+    --pass:#43B27C; --fail:#E2735C; --warn:#D2A04E;
+    --pass-bg:#12271D; --fail-bg:#2B1712; --warn-bg:#2A2115;
+    --accent-soft:#102C29;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  --paper:#0C1214; --surface:#131B1E; --surface-2:#1A2427;
+  --ink:#E6EDEB; --ink-2:#A0B2B4; --ink-3:#75898C;
+  --rule:#243134; --rule-2:#33454A;
+  --series-1:#1FA894; --series-2:#6A83D8;
+  --pass:#43B27C; --fail:#E2735C; --warn:#D2A04E;
+  --pass-bg:#12271D; --fail-bg:#2B1712; --warn-bg:#2A2115;
+  --accent-soft:#102C29;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 10px 30px -14px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+body{background:var(--paper);color:var(--ink);font-family:var(--serif);
+  font-size:16.5px;line-height:1.62;-webkit-font-smoothing:antialiased}
+.page{max-width:1000px;margin:0 auto;padding:0 24px 80px}
+.mono{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:.92em}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+h1,h2,h3{font-family:var(--sans);font-weight:600;letter-spacing:-.018em;text-wrap:balance;margin:0}
+p{margin:0 0 1.05em;max-width:68ch}
+b,strong{font-weight:600}
+em{font-style:italic}
+a{color:var(--series-1)}
+:focus-visible{outline:2px solid var(--series-1);outline-offset:2px;border-radius:3px}
+
+/* masthead */
+.masthead{padding:56px 0 34px;border-bottom:1px solid var(--rule)}
+.brand{display:flex;align-items:center;gap:9px;font-family:var(--sans);font-weight:600;
+  font-size:11.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--ink-2);margin-bottom:26px}
+.mark{width:11px;height:11px;border-radius:2px;background:var(--series-1);
+  box-shadow:0 0 0 3px var(--accent-soft)}
+h1{font-size:clamp(2.2rem,5.2vw,3.5rem);line-height:1.04;font-weight:700;letter-spacing:-.033em}
+.standfirst{font-size:1.2rem;line-height:1.5;color:var(--ink-2);margin:18px 0 30px;max-width:60ch}
+.specs{display:flex;flex-wrap:wrap;gap:0;margin:0;border-top:1px solid var(--rule)}
+.specs>div{padding:11px 22px 11px 0;margin-right:22px;border-right:1px solid var(--rule)}
+.specs>div:last-child{border-right:0}
+.specs dt{font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--ink-3);margin-bottom:3px}
+.specs dd{margin:0;font-size:14px;color:var(--ink)}
+
+/* verdict */
+.verdict{margin:34px 0 8px;padding:26px 28px 24px;border-radius:10px;background:var(--surface);
+  border:1px solid var(--rule);box-shadow:var(--shadow);border-left:5px solid var(--fail)}
+.verdict.v-pass{border-left-color:var(--pass)}
+.verdict.v-warn{border-left-color:var(--warn)}
+.vhead{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;flex-wrap:wrap}
+.eyebrow{font-family:var(--sans);font-size:10.5px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink-3);margin:0 0 5px}
+.verdict h2{font-size:2.1rem;font-weight:700;letter-spacing:-.03em;color:var(--fail)}
+.v-pass h2{color:var(--pass)} .v-warn h2{color:var(--warn)}
+.vscore{text-align:right;font-family:var(--mono)}
+.vnum{font-size:2rem;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.vden{font-size:1.1rem;color:var(--ink-3);font-weight:400}
+.vcap{display:block;font-family:var(--sans);font-size:10.5px;letter-spacing:.1em;
+  text-transform:uppercase;color:var(--ink-3)}
+.vsum{margin:16px 0 22px;max-width:74ch}
+.gates{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
+.gate{display:flex;align-items:flex-start;gap:11px;padding:11px 13px;background:var(--surface);
+  border:1px solid var(--rule);border-radius:6px;
+  font-family:var(--sans);font-size:13.5px;line-height:1.4}
+.gnum{font-family:var(--mono);font-size:10.5px;color:var(--ink-3);padding-top:2px;min-width:14px}
+.gbody{flex:1;display:flex;flex-direction:column;gap:2px}
+.gname{font-weight:600}
+.gdetail{font-family:var(--mono);font-size:11.5px;color:var(--ink-2);line-height:1.4}
+.gmark{font-size:15px;font-weight:700;line-height:1.3}
+.g-pass .gmark{color:var(--pass)} .g-fail .gmark{color:var(--fail)}
+.g-fail{background:var(--fail-bg);border-color:var(--fail)}
+.g-pass{border-color:var(--rule)}
+
+/* phases */
+.phase{padding:44px 0 8px;border-top:1px solid var(--rule);margin-top:40px}
+.phead{display:flex;align-items:baseline;gap:16px;margin-bottom:22px}
+.pnum{font-family:var(--mono);font-size:12px;font-weight:700;color:var(--series-1);
+  letter-spacing:.06em;padding-top:4px}
+.phead h2{font-size:1.72rem;letter-spacing:-.026em}
+h3{font-size:1.06rem;margin:34px 0 12px;letter-spacing:-.012em}
+.aside{font-size:14.5px;color:var(--ink-2);line-height:1.58;border-left:2px solid var(--rule-2);
+  padding-left:15px;max-width:66ch}
+
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:22px 0 26px}
+.tile{background:var(--surface);border:1px solid var(--rule);border-radius:8px;padding:15px 16px}
+.tile.t-good{border-color:var(--pass);background:var(--pass-bg)}
+.tile.t-bad{border-color:var(--fail);background:var(--fail-bg)}
+.tv{font-family:var(--mono);font-size:1.62rem;font-weight:700;letter-spacing:-.02em;
+  font-variant-numeric:tabular-nums;line-height:1.1}
+.tl{font-family:var(--sans);font-size:12px;font-weight:600;margin-top:6px;color:var(--ink-2)}
+.tn{font-family:var(--mono);font-size:11px;color:var(--ink-3);margin-top:4px;line-height:1.4}
+
+/* mechanism panel */
+.mech{background:var(--surface);border:1px solid var(--rule);border-radius:9px;
+  padding:22px;margin:24px 0 26px}
+.mrow{text-align:center;margin-bottom:18px}
+.eq{font-family:var(--mono);font-size:1.12rem;color:var(--ink);letter-spacing:.01em}
+.eq sub{font-size:.7em}
+.mcols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.mcol{padding:14px 16px;border-radius:7px;border:1px solid var(--rule)}
+.m-discard{background:var(--surface-2);opacity:.82}
+.m-keep{background:var(--accent-soft);border-color:var(--series-1)}
+.mlabel{display:block;font-family:var(--mono);font-size:14px;font-weight:700;margin-bottom:6px}
+.m-keep .mlabel{color:var(--series-1)}
+.mdesc{display:block;font-size:14px;line-height:1.5;color:var(--ink-2)}
+
+/* rules */
+.rules{display:flex;flex-direction:column;gap:1px;background:var(--rule);border:1px solid var(--rule);
+  border-radius:8px;overflow:hidden;margin:20px 0 22px}
+.rule{display:flex;gap:18px;padding:13px 16px;background:var(--surface);align-items:baseline;
+  flex-wrap:wrap}
+.rk{font-family:var(--sans);font-weight:600;font-size:13px;min-width:170px;color:var(--ink-2)}
+.rv{font-size:15px}
+.r-follow{border-left:3px solid var(--series-1)}
+.r-fade{border-left:3px solid var(--warn)}
+.r-flat{border-left:3px solid var(--rule-2)}
+
+/* tables */
+.tablewrap{overflow-x:auto;margin:18px 0 22px;-webkit-overflow-scrolling:touch}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{font-family:var(--sans);font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--ink-3);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule-2);
+  font-weight:600;white-space:nowrap}
+td{padding:9px 12px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+.kv td:first-child{color:var(--ink-2)}
+.kv.wide{min-width:420px}
+.hyp{min-width:640px}
+.hid{font-family:var(--mono);font-weight:700;color:var(--series-1);width:34px}
+.hclaim{max-width:34ch}
+.htest{display:block;font-family:var(--mono);font-size:11.5px;color:var(--ink-3);margin-top:3px}
+.hres{white-space:nowrap}
+.strong{font-weight:700}
+.pos{color:var(--pass)} .neg{color:var(--fail)}
+.pill{font-family:var(--sans);font-size:10.5px;font-weight:700;letter-spacing:.08em;
+  text-transform:uppercase;padding:3px 9px;border-radius:20px;white-space:nowrap;display:inline-block}
+.p-supported{background:var(--pass-bg);color:var(--pass)}
+.p-rejected{background:var(--fail-bg);color:var(--fail)}
+.p-partial{background:var(--warn-bg);color:var(--warn)}
+
+/* funnel */
+.funnel{display:flex;flex-direction:column;gap:7px;margin:14px 0 18px}
+.frow{display:grid;grid-template-columns:1fr 84px 46px;align-items:center;gap:11px;font-size:13px}
+.flabel{color:var(--ink-2);line-height:1.35}
+.fbar{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden}
+.fbar>span{display:block;height:100%;background:var(--rule-2);border-radius:4px}
+.fbar>span.live{background:var(--series-1)}
+.frow-live .flabel{color:var(--ink);font-weight:600}
+.fval{text-align:right;color:var(--ink-2)}
+
+/* layout helpers */
+.split{display:grid;grid-template-columns:1fr 1fr;gap:34px;align-items:start}
+.split>*>h3:first-child{margin-top:0}
+.ul{margin:0 0 1em;padding-left:1.15em;max-width:60ch}
+.ul li{margin-bottom:.6em;line-height:1.55}
+.ul.numbered{padding-left:1.3em}
+
+/* charts */
+.fig{margin:18px 0 22px}
+.chart-wrap{position:relative;overflow-x:auto}
+.chart{width:100%;height:auto;min-width:520px;display:block;
+  background:var(--surface);border:1px solid var(--rule);border-radius:8px}
+.grid{stroke:var(--rule);stroke-width:1}
+.baseline{stroke:var(--rule-2);stroke-width:1;stroke-dasharray:3 3}
+.zeroline{stroke:var(--rule-2);stroke-width:1}
+.refline{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:4 3}
+.ln{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fan{fill:var(--series-1);fill-opacity:.16;stroke:none}
+.axis{font-family:var(--mono);font-size:10px;fill:var(--ink-3)}
+.axistitle{font-family:var(--sans);font-size:10.5px;fill:var(--ink-3);letter-spacing:.06em;
+  text-transform:uppercase}
+.barlabel{font-family:var(--sans);font-size:12.5px;fill:var(--ink);font-weight:500}
+.barval{font-family:var(--mono);font-size:12px;fill:var(--ink-2);font-weight:500}
+.bar{stroke:var(--surface);stroke-width:2}
+.barrow:hover .bar,.barrow:focus .bar{fill-opacity:.82}
+.cell{stroke:var(--surface);stroke-width:2}
+.cellval{font-family:var(--mono);font-size:11.5px;fill:var(--ink);font-variant-numeric:tabular-nums}
+.cellg:hover .cell,.cellg:focus .cell{stroke:var(--ink);stroke-width:2}
+.histbar{fill:var(--rule-2)}
+.histbar:hover{fill:var(--ink-3)}
+.marker{stroke:var(--series-1);stroke-width:2.5}
+.markerlabel{font-family:var(--mono);font-size:11px;fill:var(--series-1);font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:18px;margin:14px 0 6px;font-family:var(--sans);font-size:12.5px}
+.lg{display:inline-flex;align-items:center;gap:7px;color:var(--ink-2)}
+.sw{width:14px;height:3px;border-radius:2px}
+.crosshair{stroke:var(--ink-3);stroke-width:1;stroke-dasharray:2 3}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--rule-2);
+  border-radius:6px;padding:8px 11px;font-family:var(--mono);font-size:11.5px;line-height:1.55;
+  box-shadow:var(--shadow);white-space:nowrap;z-index:5;color:var(--ink)}
+.tip .tk{display:flex;align-items:center;gap:6px}
+.tip .tsw{width:9px;height:3px;border-radius:2px;display:inline-block}
+.tip .td{color:var(--ink-3);margin-bottom:4px}
+
+/* details / code */
+.fold{margin:22px 0;border:1px solid var(--rule);border-radius:8px;background:var(--surface)}
+.fold summary{cursor:pointer;padding:12px 16px;font-family:var(--sans);font-size:13.5px;
+  font-weight:600;color:var(--ink-2)}
+.fold summary:hover{color:var(--ink)}
+.fold[open] summary{border-bottom:1px solid var(--rule)}
+.fold .tablewrap{margin:0;padding:4px 16px 12px}
+.repro{background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:20px 22px;margin:26px 0}
+.repro h3{margin-top:0}
+.code{font-family:var(--mono);font-size:12.5px;line-height:1.75;background:var(--surface-2);
+  border-radius:6px;padding:14px 16px;overflow-x:auto;margin:0 0 14px}
+.code .cm{color:var(--ink-3)}
+.disclaimer{font-size:12.5px;color:var(--ink-3);border-top:1px solid var(--rule);
+  padding-top:16px;margin-top:30px;max-width:none}
+.muted{color:var(--ink-3);font-size:14px}
+
+@media (max-width:760px){
+  .page{padding:0 16px 60px}
+  .split,.mcols{grid-template-columns:1fr;gap:22px}
+  .specs>div{border-right:0;padding-right:0;margin-right:18px}
+  .rk{min-width:0}
+  .phead{gap:11px}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+</style>
+
+<div class="page">
+
+  <header class="masthead">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <span>DAPPR Alpha Lab</span>
+    </div>
+    <h1>Idiosyncratic Residual Momentum</h1>
+    <p class="standfirst">Altcoins are levered Bitcoin. This study strips the beta out of SOL and
+      trades only what is left &mdash; then tries, nine different ways, to prove the result is luck.</p>
+    <dl class="specs">
+      <div><dt>Strategy</dt><dd class="mono">IRM-PG</dd></div>
+      <div><dt>Instrument</dt><dd class="mono">SOL/USD daily</dd></div>
+      <div><dt>Risk factor</dt><dd class="mono">BTC/USD</dd></div>
+      <div><dt>Sample</dt><dd class="mono">2020-04-09 → 2026-08-30</dd></div>
+      <div><dt>Bars</dt><dd class="mono">2,335</dd></div>
+      <div><dt>Round-trip cost</dt><dd class="mono">20 bps</dd></div>
+    </dl>
+  </header>
+
+  <section class="verdict v-fail" aria-labelledby="verdict-h">
+    <div class="vhead">
+      <div>
+        <p class="eyebrow">Deployment decision</p>
+        <h2 id="verdict-h">NO-GO</h2>
+      </div>
+      <div class="vscore">
+        <span class="vnum">5<span class="vden">/9</span></span>
+        <span class="vcap">gates passed</span>
+      </div>
+    </div>
+    <p class="vsum">The mechanism is real: removing the residual step collapses Sharpe from
+      <b class="mono">0.73</b> to <b class="mono">0.00</b>.
+      But the edge is not separable from luck at the 5% level
+      (<span class="mono">p = 0.060</span>), and the frozen configuration loses money
+      on both other altcoins tested. <b>Do not deploy.</b> Keep it as an instrument, not a system.</p>
+    <ol class="gates"><li class="gate g-fail">
+      <span class="gnum">1</span>
+      <span class="gbody">
+        <span class="gname">OOS Sharpe &gt; 0.75</span>
+        <span class="gdetail">walk-forward out-of-sample Sharpe = 0.55</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span>
+    </li><li class="gate g-pass">
+      <span class="gnum">2</span>
+      <span class="gbody">
+        <span class="gname">IS-&gt;OOS efficiency &gt; 50%</span>
+        <span class="gdetail">OOS/IS Sharpe ratio = 68%</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span>
+    </li><li class="gate g-pass">
+      <span class="gnum">3</span>
+      <span class="gbody">
+        <span class="gname">Majority of folds profitable</span>
+        <span class="gdetail">12/19 folds positive</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span>
+    </li><li class="gate g-fail">
+      <span class="gnum">4</span>
+      <span class="gbody">
+        <span class="gname">Beats random-signal null at p &lt; 0.05</span>
+        <span class="gdetail">permutation p-value = 0.0599</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span>
+    </li><li class="gate g-fail">
+      <span class="gnum">5</span>
+      <span class="gbody">
+        <span class="gname">Deflated Sharpe &gt; 0.90</span>
+        <span class="gdetail">DSR = 36.1%</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span>
+    </li><li class="gate g-pass">
+      <span class="gnum">6</span>
+      <span class="gbody">
+        <span class="gname">Parameter plateau &gt; 60% positive</span>
+        <span class="gdetail">81% of the grid has positive Sharpe</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span>
+    </li><li class="gate g-pass">
+      <span class="gnum">7</span>
+      <span class="gbody">
+        <span class="gname">P(drawdown &gt; 25%) &lt; 10%</span>
+        <span class="gdetail">Monte Carlo ruin probability = 0.0%</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span>
+    </li><li class="gate g-fail">
+      <span class="gnum">8</span>
+      <span class="gbody">
+        <span class="gname">Generalises across assets</span>
+        <span class="gdetail">1/3 assets show positive OOS Sharpe on the frozen config</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✕</span>
+      <span class="sr">failed</span>
+    </li><li class="gate g-pass">
+      <span class="gnum">9</span>
+      <span class="gbody">
+        <span class="gname">Survives 2x cost shock</span>
+        <span class="gdetail">Sharpe stays positive at 2x fees+slippage</span>
+      </span>
+      <span class="gmark" aria-hidden="true">✓</span>
+      <span class="sr">passed</span>
+    </li></ol>
+  </section>
+
+  <section class="phase" id="thesis">
+    <div class="phead"><span class="pnum">01</span><h2>The inefficiency</h2></div>
+
+    <p>Crypto altcoins do not trade as independent assets. They trade as levered expressions of
+      Bitcoin. Over this sample a rolling 60-day regression of SOL returns on BTC returns gives a
+      mean beta of <b class="mono">1.26</b> and a mean R² of
+      <b class="mono">48%</b>.</p>
+
+    <div class="tiles">
+      <div class="tile">
+    <div class="tv">1.26</div>
+    <div class="tl">Mean beta to BTC</div>
+    <div class="tn">range -0.22 to 3.40</div>
+  </div>
+      <div class="tile">
+    <div class="tv">48%</div>
+    <div class="tl">Variance BTC explains</div>
+    <div class="tn">median 54%, 90th pct 76%</div>
+  </div>
+      <div class="tile">
+    <div class="tv">52%</div>
+    <div class="tl">Left for the residual</div>
+    <div class="tn">the only part that is about SOL</div>
+  </div>
+    </div>
+
+    <p>That creates a measurement problem, not a behavioural one. Every conventional momentum
+      indicator &mdash; RSI, MACD, moving-average crossovers, opening-range breakouts &mdash; is computed on
+      the <em>raw</em> price series. On an altcoin that series is dominated by the beta term, so those
+      indicators are mostly measuring <em>Bitcoin's</em> momentum wearing an altcoin's ticker.</p>
+
+    <div class="mech">
+      <div class="mrow">
+        <code class="eq">r<sub>SOL</sub> = α + β · r<sub>BTC</sub> + ε</code>
+      </div>
+      <div class="mcols">
+        <div class="mcol m-discard">
+          <span class="mlabel">β · r<sub>BTC</sub></span>
+          <span class="mdesc">48% of the variance. Carries no
+            asset-specific information. <b>Discarded.</b></span>
+        </div>
+        <div class="mcol m-keep">
+          <span class="mlabel">ε &mdash; the residual</span>
+          <span class="mdesc">Protocol news, ecosystem rotation, listings, unlocks. <b>The signal.</b></span>
+        </div>
+      </div>
+    </div>
+
+    <h3>The rule</h3>
+    <p>Two features, and the second decides the sign of the first. <b>RSS</b> is the residual
+      accumulated over 5 bars and standardised &mdash; beta-neutral momentum. <b>PAR</b> is standardised
+      log volume. The claim is that participation separates two populations hiding inside the same
+      price action:</p>
+
+    <div class="rules">
+      <div class="rule r-follow">
+        <span class="rk">Heavy participation</span>
+        <span class="rv">Informed rotation &rarr; <b>follow</b> the residual</span>
+      </div>
+      <div class="rule r-fade">
+        <span class="rk">Light participation</span>
+        <span class="rv">Thin-book noise &rarr; <b>fade</b> the residual</span>
+      </div>
+      <div class="rule r-flat">
+        <span class="rk">In between</span>
+        <span class="rv">Uninformative &rarr; <b>stand aside</b></span>
+      </div>
+    </div>
+    <p class="aside">The same RSS reading is a buy or a sell depending on PAR. That asymmetry is
+      the strategy &mdash; and it is why no single-feature momentum or mean-reversion system can express
+      the rule.</p>
+  </section>
+
+  <section class="phase" id="hypotheses">
+    <div class="phead"><span class="pnum">02</span><h2>Hypotheses, and what happened to them</h2></div>
+    <p>All five were registered before the first backtest ran, each with the test that would
+      falsify it. Two did not survive.</p>
+    <div class="tablewrap">
+      <table class="hyp">
+        <thead><tr><th>#</th><th>Claim</th><th>Result</th><th>Verdict</th></tr></thead>
+        <tbody><tr>
+      <td class="hid">H1</td>
+      <td class="hclaim">Residual momentum carries information raw momentum does not.<span class="htest">Ablation: bypass the BTC regression</span></td>
+      <td class="hres mono">Sharpe 0.00 vs 0.73</td>
+      <td><span class="pill p-supported">supported</span></td>
+    </tr><tr>
+      <td class="hid">H2</td>
+      <td class="hclaim">A residual move on light participation is noise and mean-reverts.<span class="htest">Mean return of reversion trades &gt; 0, t &gt; 2</span></td>
+      <td class="hres mono">-0.053% per trade, t = -0.34, n = 57</td>
+      <td><span class="pill p-rejected">rejected</span></td>
+    </tr><tr>
+      <td class="hid">H3</td>
+      <td class="hclaim">A residual move on heavy participation is informed flow and continues.<span class="htest">Mean return of continuation trades &gt; 0, t &gt; 2</span></td>
+      <td class="hres mono">0.379% per trade, t = 1.91, n = 87</td>
+      <td><span class="pill p-partial">partial</span></td>
+    </tr><tr>
+      <td class="hid">H4</td>
+      <td class="hclaim">The participation gate adds value beyond direction alone.<span class="htest">Ablation: disable the PAR gate</span></td>
+      <td class="hres mono">Sharpe 0.51 vs 0.65</td>
+      <td><span class="pill p-supported">supported</span></td>
+    </tr><tr>
+      <td class="hid">H5</td>
+      <td class="hclaim">The mechanism is a property of high-beta alts, not of SOL.<span class="htest">Frozen config on ETH and AVAX, no refitting</span></td>
+      <td class="hres mono">OOS Sharpe SOL 0.55, ETH -0.06, AVAX -0.38</td>
+      <td><span class="pill p-rejected">rejected</span></td>
+    </tr></tbody>
+      </table>
+    </div>
+    <p><b>H2 is the interesting failure.</b> The fade leg lost <span class="mono">0.053%</span>
+      per trade across 57 trades. Low volume does not mark noise &mdash; on a 24/7 market it
+      more often marks a genuine drift nobody is fighting. The leg was removed on that evidence and
+      everything downstream runs continuation-only; the numeric parameters were left untouched.</p>
+  </section>
+
+  <section class="phase" id="data">
+    <div class="phead"><span class="pnum">03</span><h2>Data and signal budget</h2></div>
+    <div class="split">
+      <div>
+        <h3>Audit</h3>
+        <table class="kv">
+          <tr><td>Aligned bars</td><td class="mono">2,335</td></tr>
+          <tr><td>Calendar coverage</td><td class="mono">2,335 days, 0 missing</td></tr>
+          <tr><td>Largest gap</td><td class="mono">1 day</td></tr>
+          <tr><td>Duplicate dates</td><td class="mono">0</td></tr>
+          <tr><td>Zero-volume bars</td><td class="mono">0</td></tr>
+          <tr><td>Moves &gt; 40% flagged</td><td class="mono">3</td></tr>
+        </table>
+        <p class="aside">Asset and factor are intersected on dates, so the regression never pairs a
+          fresh quote with a stale one. The still-forming session is dropped by a volume test.
+          Twenty-seven unit tests cover the engine, including three that delete the future and
+          confirm no feature value changes.</p>
+      </div>
+      <div>
+        <h3>Where the 2,335 bars go</h3>
+        <div class="funnel"><div class="frow"><span class="flabel">No conviction (|RSS| below threshold)</span>
+        <span class="fbar"><span style="width:68.6%"></span></span>
+        <span class="fval mono">1601</span></div><div class="frow"><span class="flabel">Participation uninformative</span>
+        <span class="fbar"><span style="width:5.3%"></span></span>
+        <span class="fval mono">124</span></div><div class="frow"><span class="flabel">Estimator warm-up</span>
+        <span class="fbar"><span style="width:6.5%"></span></span>
+        <span class="fval mono">152</span></div><div class="frow"><span class="flabel">Volatility regime block</span>
+        <span class="fbar"><span style="width:2.2%"></span></span>
+        <span class="fval mono">52</span></div><div class="frow"><span class="flabel">Beta-instability block</span>
+        <span class="fbar"><span style="width:1.9%"></span></span>
+        <span class="fval mono">44</span></div><div class="frow frow-live"><span class="flabel">Position taken</span>
+      <span class="fbar"><span class="live" style="width:15.5%"></span></span>
+      <span class="fval mono">362</span></div></div>
+        <p class="aside">The strategy is flat 75% of the time. That is
+          the design working: conviction plus participation plus a sane regime is a narrow
+          intersection, and standing aside is most of the job.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="phase" id="mechanism">
+    <div class="phead"><span class="pnum">04</span><h2>Which parts actually carry the edge</h2></div>
+    <p>Each bar disables one mechanism and re-runs the full sample. The dashed line is the complete
+      model at Sharpe <span class="mono">0.65</span>; bars to the left of it
+      are components worth keeping.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 234" class="chart" role="list">
+      <line class="zeroline" x1="394.3" y1="0" x2="394.3" y2="210"/>
+      <line class="refline" x1="626.9" y1="0" x2="626.9" y2="210"/><g class="barrow" tabindex="0" role="listitem"
+          aria-label="No participation gate: 0.51, Trade RSS direction regardless of PAR (pure residual momentum)">
+        <text class="barlabel" x="190" y="23" text-anchor="end">No participation gate</text>
+        <rect class="bar" x="394.3" y="6" width="181.1" height="26"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="583.3" y="23" text-anchor="start">0.51</text>
+        <title>Trade RSS direction regardless of PAR (pure residual momentum)</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="No residual (raw returns): 0.00, Bypass the BTC regression: score raw SOL momentum instead of the residual">
+        <text class="barlabel" x="190" y="57" text-anchor="end">No residual (raw returns)</text>
+        <rect class="bar" x="394.3" y="40" width="2.0" height="26"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="402.7" y="57" text-anchor="start">0.00</text>
+        <title>Bypass the BTC regression: score raw SOL momentum instead of the residual</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="Continuation leg only: 0.73, Drop the low-participation reversion leg">
+        <text class="barlabel" x="190" y="91" text-anchor="end">Continuation leg only</text>
+        <rect class="bar" x="394.3" y="74" width="263.3" height="26"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="665.5" y="91" text-anchor="start">0.73</text>
+        <title>Drop the low-participation reversion leg</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="Reversion leg only: -0.30, Drop the high-participation continuation leg">
+        <text class="barlabel" x="190" y="125" text-anchor="end">Reversion leg only</text>
+        <rect class="bar" x="286.2" y="108" width="108.1" height="26"
+              rx="3" style="fill:var(--fail)"/>
+        <text class="barval" x="278.2" y="125" text-anchor="end">-0.30</text>
+        <title>Drop the high-participation continuation leg</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="No regime guards: 0.55, Remove the volatility and beta-stability filters">
+        <text class="barlabel" x="190" y="159" text-anchor="end">No regime guards</text>
+        <rect class="bar" x="394.3" y="142" width="197.6" height="26"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="599.9" y="159" text-anchor="start">0.55</text>
+        <title>Remove the volatility and beta-stability filters</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="Long only: 0.79, Spot-style: no short exposure">
+        <text class="barlabel" x="190" y="193" text-anchor="end">Long only</text>
+        <rect class="bar" x="394.3" y="176" width="283.9" height="26"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="686.2" y="193" text-anchor="start">0.79</text>
+        <title>Spot-style: no short exposure</title>
+      </g>
+    </svg></div></figure>
+    <p><b>The factor decomposition is the whole strategy.</b> Score raw SOL momentum instead of the
+      residual and the Sharpe goes to <span class="mono">0.00</span> &mdash;
+      the edge does not merely shrink, it vanishes. This is the single strongest result in the study,
+      and it is the part worth reusing elsewhere.</p>
+
+    <h3>Parameter stability</h3>
+    <p>192 configurations. What matters is not the peak
+      (<span class="mono">0.83</span>) but whether a plateau exists:
+      <b class="mono">81%</b> of the grid is positive, mean Sharpe
+      <span class="mono">0.25 ± 0.26</span>.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 460 240" class="chart">
+      <g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 30, Residual horizon 3: Sharpe 0.20">
+            <rect class="cell" x="76" y="30" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.37"/>
+            <text class="cellval" x="121" y="56" text-anchor="middle">0.20</text>
+            <title>Beta window (bars)=30, Residual horizon=3 → Sharpe 0.20</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 45, Residual horizon 3: Sharpe 0.31">
+            <rect class="cell" x="168" y="30" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.52"/>
+            <text class="cellval" x="213" y="56" text-anchor="middle">0.31</text>
+            <title>Beta window (bars)=45, Residual horizon=3 → Sharpe 0.31</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 60, Residual horizon 3: Sharpe 0.37">
+            <rect class="cell" x="260" y="30" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.60"/>
+            <text class="cellval" x="305" y="56" text-anchor="middle">0.37</text>
+            <title>Beta window (bars)=60, Residual horizon=3 → Sharpe 0.37</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 90, Residual horizon 3: Sharpe 0.00">
+            <rect class="cell" x="352" y="30" width="90" height="42"
+                  fill="var(--fail)" fill-opacity="0.12"/>
+            <text class="cellval" x="397" y="56" text-anchor="middle">0.00</text>
+            <title>Beta window (bars)=90, Residual horizon=3 → Sharpe 0.00</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 30, Residual horizon 5: Sharpe -0.10">
+            <rect class="cell" x="76" y="74" width="90" height="42"
+                  fill="var(--fail)" fill-opacity="0.25"/>
+            <text class="cellval" x="121" y="100" text-anchor="middle">-0.10</text>
+            <title>Beta window (bars)=30, Residual horizon=5 → Sharpe -0.10</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 45, Residual horizon 5: Sharpe 0.10">
+            <rect class="cell" x="168" y="74" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.25"/>
+            <text class="cellval" x="213" y="100" text-anchor="middle">0.10</text>
+            <title>Beta window (bars)=45, Residual horizon=5 → Sharpe 0.10</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 60, Residual horizon 5: Sharpe 0.61">
+            <rect class="cell" x="260" y="74" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.90"/>
+            <text class="cellval" x="305" y="100" text-anchor="middle">0.61</text>
+            <title>Beta window (bars)=60, Residual horizon=5 → Sharpe 0.61</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 90, Residual horizon 5: Sharpe 0.09">
+            <rect class="cell" x="352" y="74" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.23"/>
+            <text class="cellval" x="397" y="100" text-anchor="middle">0.09</text>
+            <title>Beta window (bars)=90, Residual horizon=5 → Sharpe 0.09</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 30, Residual horizon 8: Sharpe -0.02">
+            <rect class="cell" x="76" y="118" width="90" height="42"
+                  fill="var(--fail)" fill-opacity="0.14"/>
+            <text class="cellval" x="121" y="144" text-anchor="middle">-0.02</text>
+            <title>Beta window (bars)=30, Residual horizon=8 → Sharpe -0.02</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 45, Residual horizon 8: Sharpe 0.12">
+            <rect class="cell" x="168" y="118" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.27"/>
+            <text class="cellval" x="213" y="144" text-anchor="middle">0.12</text>
+            <title>Beta window (bars)=45, Residual horizon=8 → Sharpe 0.12</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 60, Residual horizon 8: Sharpe 0.29">
+            <rect class="cell" x="260" y="118" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.49"/>
+            <text class="cellval" x="305" y="144" text-anchor="middle">0.29</text>
+            <title>Beta window (bars)=60, Residual horizon=8 → Sharpe 0.29</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 90, Residual horizon 8: Sharpe 0.31">
+            <rect class="cell" x="352" y="118" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.52"/>
+            <text class="cellval" x="397" y="144" text-anchor="middle">0.31</text>
+            <title>Beta window (bars)=90, Residual horizon=8 → Sharpe 0.31</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 30, Residual horizon 13: Sharpe 0.26">
+            <rect class="cell" x="76" y="162" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.45"/>
+            <text class="cellval" x="121" y="188" text-anchor="middle">0.26</text>
+            <title>Beta window (bars)=30, Residual horizon=13 → Sharpe 0.26</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 45, Residual horizon 13: Sharpe 0.53">
+            <rect class="cell" x="168" y="162" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.79"/>
+            <text class="cellval" x="213" y="188" text-anchor="middle">0.53</text>
+            <title>Beta window (bars)=45, Residual horizon=13 → Sharpe 0.53</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 60, Residual horizon 13: Sharpe 0.43">
+            <rect class="cell" x="260" y="162" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.66"/>
+            <text class="cellval" x="305" y="188" text-anchor="middle">0.43</text>
+            <title>Beta window (bars)=60, Residual horizon=13 → Sharpe 0.43</title>
+          </g><g class="cellg" tabindex="0" role="img"
+              aria-label="Beta window (bars) 90, Residual horizon 13: Sharpe 0.56">
+            <rect class="cell" x="352" y="162" width="90" height="42"
+                  fill="var(--series-1)" fill-opacity="0.83"/>
+            <text class="cellval" x="397" y="188" text-anchor="middle">0.56</text>
+            <title>Beta window (bars)=90, Residual horizon=13 → Sharpe 0.56</title>
+          </g><text class="axis" x="121" y="20" text-anchor="middle">30</text><text class="axis" x="213" y="20" text-anchor="middle">45</text><text class="axis" x="305" y="20" text-anchor="middle">60</text><text class="axis" x="397" y="20" text-anchor="middle">90</text><text class="axis" x="66" y="56" text-anchor="end">3</text><text class="axis" x="66" y="100" text-anchor="end">5</text><text class="axis" x="66" y="144" text-anchor="end">8</text><text class="axis" x="66" y="188" text-anchor="end">13</text>
+      <text class="axistitle" x="260" y="232" text-anchor="middle">Beta window (bars)</text>
+      <text class="axistitle" x="14" y="118" text-anchor="middle"
+            transform="rotate(-90 14 118)">Residual horizon</text>
+    </svg></div></figure>
+    <p class="aside">Broad and mostly warm, with no lone spike carrying the result &mdash; but also no
+      sharply-defined optimum, which is the first hint that the surface is flatter than it looks.</p>
+
+    <h3>Cost tolerance</h3>
+    <div class="split">
+      <div class="tablewrap">
+        <table class="kv wide">
+          <thead><tr><th>Round trip</th><th>Sharpe</th><th>CAGR</th></tr></thead>
+          <tbody><tr><td class="mono">0 bps</td><td class="mono">0.85</td>
+      <td class="mono">5.4%</td></tr><tr><td class="mono">10 bps</td><td class="mono">0.79</td>
+      <td class="mono">5.0%</td></tr><tr><td class="mono">20 bps</td><td class="mono">0.73</td>
+      <td class="mono">4.7%</td></tr><tr><td class="mono">30 bps</td><td class="mono">0.68</td>
+      <td class="mono">4.3%</td></tr><tr><td class="mono">40 bps</td><td class="mono">0.62</td>
+      <td class="mono">3.9%</td></tr><tr><td class="mono">60 bps</td><td class="mono">0.51</td>
+      <td class="mono">3.1%</td></tr><tr><td class="mono">80 bps</td><td class="mono">0.39</td>
+      <td class="mono">2.4%</td></tr></tbody>
+        </table>
+      </div>
+      <p class="aside">At 85 trades and 5.8 bars held on
+        average, turnover is low enough that friction is not what kills this. The edge is still
+        positive at four times the modelled cost. Cost was never the binding constraint.</p>
+    </div>
+  </section>
+
+  <section class="phase" id="walkforward">
+    <div class="phead"><span class="pnum">05</span><h2>The result that changed the study</h2></div>
+    <p>Two walk-forward arms, identical protocol &mdash; 19 rolling folds,
+      365 training bars, 90-bar out-of-sample windows,
+      stitched into one continuous track record. The only difference is whether parameters are
+      re-selected on each fold.</p>
+
+    <div class="legend"><span class="lg"><span class="sw" style="background:var(--series-1)"></span>Frozen parameters (a-priori)</span><span class="lg"><span class="sw" style="background:var(--series-2)"></span>Re-optimised each fold (192 configs)</span></div>
+    
+<figure class="fig">
+  <div class="chart-wrap">
+    <svg viewBox="0 0 760 280" class="chart" id="wf" role="img"
+         aria-label="Frozen parameters versus Re-optimised each fold over time">
+      <line class="grid" x1="52" y1="188.3" x2="742" y2="188.3"/>
+      <text class="axis" x="44" y="191.8" text-anchor="end">$10,000</text><line class="grid" x1="52" y1="102.6" x2="742" y2="102.6"/>
+      <text class="axis" x="44" y="106.1" text-anchor="end">$11,000</text><line class="grid" x1="52" y1="16.8" x2="742" y2="16.8"/>
+      <text class="axis" x="44" y="20.3" text-anchor="end">$12,000</text><line class="baseline" x1="52" y1="188.3" x2="742" y2="188.3"/><path class="ln" style="stroke:var(--series-1)" d="M52.0 188.3 L52.8 188.3 L53.6 188.3 L54.4 188.3 L55.2 188.3 L56.0 188.3 L56.8 188.3 L57.7 188.3 L58.5 188.3 L59.3 188.3 L60.1 188.3 L60.9 188.3 L61.7 188.3 L62.5 188.3 L63.3 188.3 L64.1 188.3 L64.9 188.3 L65.7 188.3 L66.5 188.3 L67.4 188.3 L68.2 188.3 L69.0 188.3 L69.8 188.3 L70.6 188.3 L71.4 188.3 L72.2 188.3 L73.0 188.3 L73.8 188.3 L74.6 188.3 L75.4 188.3 L76.2 188.3 L77.0 188.3 L77.9 188.3 L78.7 188.3 L79.5 188.3 L80.3 187.1 L81.1 187.4 L81.9 186.8 L82.7 188.2 L83.5 188.2 L84.3 193.7 L85.1 186.2 L85.9 185.4 L86.7 185.4 L87.6 185.4 L88.4 185.4 L89.2 185.4 L90.0 185.4 L90.8 185.4 L91.6 185.4 L92.4 185.4 L93.2 183.1 L94.0 188.4 L94.8 178.0 L95.6 178.0 L96.4 178.0 L97.2 178.0 L98.1 178.0 L98.9 178.0 L99.7 178.0 L100.5 178.0 L101.3 178.0 L102.1 178.0 L102.9 178.0 L103.7 178.0 L104.5 182.2 L105.3 173.0 L106.1 168.1 L106.9 166.2 L107.7 157.3 L108.6 156.9 L109.4 162.6 L110.2 160.3 L111.0 162.8 L111.8 155.7 L112.6 153.4 L113.4 154.7 L114.2 154.7 L115.0 154.7 L115.8 154.7 L116.6 154.7 L117.4 154.7 L118.3 154.7 L119.1 154.7 L119.9 154.7 L120.7 154.7 L121.5 154.7 L122.3 154.7 L123.1 154.7 L123.9 154.7 L124.7 154.7 L125.5 154.7 L126.3 154.7 L127.1 154.7 L127.9 154.7 L128.8 154.7 L129.6 154.7 L130.4 154.7 L131.2 154.7 L132.0 154.7 L132.8 151.4 L133.6 151.6 L134.4 151.6 L135.2 151.6 L136.0 151.6 L136.8 151.6 L137.6 142.9 L138.5 148.0 L139.3 142.8 L140.1 139.8 L140.9 136.7 L141.7 130.3 L142.5 136.3 L143.3 141.3 L144.1 141.3 L144.9 141.3 L145.7 141.3 L146.5 141.3 L147.3 141.3 L148.1 141.3 L149.0 141.3 L149.8 141.3 L150.6 141.3 L151.4 141.3 L152.2 141.3 L153.0 141.3 L153.8 141.3 L154.6 141.3 L155.4 141.3 L156.2 141.3 L157.0 141.3 L157.8 141.3 L158.7 141.3 L159.5 141.3 L160.3 141.3 L161.1 141.3 L161.9 141.3 L162.7 141.3 L163.5 141.3 L164.3 141.3 L165.1 141.3 L165.9 141.3 L166.7 141.3 L167.5 141.3 L168.3 141.3 L169.2 141.3 L170.0 141.3 L170.8 141.3 L171.6 141.3 L172.4 141.3 L173.2 141.3 L174.0 141.3 L174.8 141.3 L175.6 141.3 L176.4 141.3 L177.2 141.3 L178.0 141.3 L178.9 141.3 L179.7 141.3 L180.5 141.3 L181.3 141.3 L182.1 141.3 L182.9 141.3 L183.7 141.3 L184.5 141.3 L185.3 141.3 L186.1 141.3 L186.9 139.5 L187.7 147.2 L188.5 147.2 L189.4 147.2 L190.2 147.2 L191.0 147.2 L191.8 147.2 L192.6 143.8 L193.4 145.0 L194.2 153.2 L195.0 140.2 L195.8 155.4 L196.6 138.2 L197.4 102.7 L198.2 102.7 L199.0 102.7 L199.9 102.7 L200.7 102.7 L201.5 102.7 L202.3 102.7 L203.1 102.7 L203.9 102.7 L204.7 102.7 L205.5 102.7 L206.3 102.7 L207.1 102.7 L207.9 102.7 L208.7 102.7 L209.6 102.7 L210.4 102.7 L211.2 102.7 L212.0 102.7 L212.8 102.7 L213.6 102.7 L214.4 102.7 L215.2 102.7 L216.0 102.7 L216.8 102.7 L217.6 102.7 L218.4 102.7 L219.2 102.7 L220.1 102.3 L220.9 104.9 L221.7 98.0 L222.5 97.7 L223.3 96.2 L224.1 96.2 L224.9 96.2 L225.7 96.2 L226.5 115.5 L227.3 114.7 L228.1 115.8 L228.9 115.2 L229.8 115.2 L230.6 115.2 L231.4 115.2 L232.2 115.2 L233.0 115.2 L233.8 115.2 L234.6 115.2 L235.4 115.2 L236.2 115.2 L237.0 115.2 L237.8 121.3 L238.6 134.1 L239.4 134.1 L240.3 134.1 L241.1 134.1 L241.9 134.1 L242.7 134.1 L243.5 134.1 L244.3 134.1 L245.1 134.1 L245.9 134.1 L246.7 134.1 L247.5 134.1 L248.3 129.3 L249.1 135.5 L250.0 139.8 L250.8 139.8 L251.6 139.8 L252.4 139.8 L253.2 139.8 L254.0 139.8 L254.8 139.8 L255.6 139.8 L256.4 139.8 L257.2 139.8 L258.0 139.8 L258.8 139.8 L259.6 136.4 L260.5 137.7 L261.3 135.7 L262.1 146.1 L262.9 146.1 L263.7 146.1 L264.5 146.1 L265.3 146.1 L266.1 146.1 L266.9 146.1 L267.7 146.1 L268.5 146.1 L269.3 146.1 L270.1 146.1 L271.0 146.1 L271.8 146.1 L272.6 146.1 L273.4 146.1 L274.2 146.1 L275.0 146.1 L275.8 146.1 L276.6 146.1 L277.4 146.1 L278.2 146.1 L279.0 146.1 L279.8 146.1 L280.7 146.1 L281.5 146.1 L282.3 146.1 L283.1 146.1 L283.9 145.2 L284.7 142.1 L285.5 143.3 L286.3 143.3 L287.1 143.3 L287.9 143.3 L288.7 143.3 L289.5 143.3 L290.3 143.3 L291.2 137.6 L292.0 134.3 L292.8 135.6 L293.6 132.4 L294.4 120.6 L295.2 124.1 L296.0 120.3 L296.8 92.2 L297.6 90.4 L298.4 98.7 L299.2 98.7 L300.0 98.7 L300.9 98.7 L301.7 98.7 L302.5 98.7 L303.3 98.7 L304.1 98.7 L304.9 98.7 L305.7 98.7 L306.5 98.7 L307.3 98.7 L308.1 98.7 L308.9 98.7 L309.7 98.7 L310.5 98.7 L311.4 98.7 L312.2 98.7 L313.0 98.7 L313.8 98.7 L314.6 101.6 L315.4 107.5 L316.2 95.0 L317.0 93.4 L317.8 94.0 L318.6 94.0 L319.4 94.0 L320.2 94.0 L321.1 92.3 L321.9 99.2 L322.7 101.7 L323.5 105.6 L324.3 110.7 L325.1 104.6 L325.9 104.6 L326.7 104.6 L327.5 104.6 L328.3 104.6 L329.1 104.6 L329.9 104.6 L330.7 104.6 L331.6 104.6 L332.4 104.6 L333.2 104.6 L334.0 104.6 L334.8 104.6 L335.6 104.6 L336.4 104.6 L337.2 104.6 L338.0 104.6 L338.8 104.6 L339.6 104.6 L340.4 104.6 L341.3 92.6 L342.1 99.3 L342.9 89.3 L343.7 89.3 L344.5 89.3 L345.3 89.3 L346.1 89.3 L346.9 89.3 L347.7 89.3 L348.5 89.3 L349.3 89.3 L350.1 89.3 L350.9 89.3 L351.8 89.3 L352.6 89.3 L353.4 89.3 L354.2 89.3 L355.0 88.9 L355.8 101.4 L356.6 108.8 L357.4 108.8 L358.2 108.8 L359.0 108.8 L359.8 108.8 L360.6 108.8 L361.4 108.8 L362.3 92.6 L363.1 76.5 L363.9 93.6 L364.7 97.3 L365.5 93.3 L366.3 97.9 L367.1 96.6 L367.9 86.8 L368.7 90.2 L369.5 94.2 L370.3 85.1 L371.1 85.1 L372.0 85.1 L372.8 85.1 L373.6 85.1 L374.4 85.1 L375.2 85.1 L376.0 85.1 L376.8 85.1 L377.6 85.1 L378.4 85.1 L379.2 85.1 L380.0 85.1 L380.8 85.1 L381.6 85.1 L382.5 85.1 L383.3 85.1 L384.1 85.1 L384.9 85.1 L385.7 85.1 L386.5 85.1 L387.3 85.1 L388.1 85.1 L388.9 85.1 L389.7 85.1 L390.5 85.1 L391.3 85.1 L392.2 85.1 L393.0 85.1 L393.8 85.1 L394.6 85.1 L395.4 85.1 L396.2 85.1 L397.0 88.2 L397.8 104.6 L398.6 104.6 L399.4 104.6 L400.2 104.6 L401.0 104.6 L401.8 104.6 L402.7 104.6 L403.5 104.6 L404.3 104.6 L405.1 104.6 L405.9 104.6 L406.7 104.6 L407.5 104.6 L408.3 104.2 L409.1 100.9 L409.9 107.0 L410.7 107.0 L411.5 107.0 L412.4 107.0 L413.2 107.0 L414.0 107.0 L414.8 107.0 L415.6 107.0 L416.4 107.0 L417.2 107.0 L418.0 107.0 L418.8 107.0 L419.6 107.0 L420.4 107.0 L421.2 107.0 L422.0 107.0 L422.9 107.0 L423.7 107.0 L424.5 107.0 L425.3 107.0 L426.1 107.0 L426.9 107.0 L427.7 107.0 L428.5 107.0 L429.3 107.0 L430.1 107.0 L430.9 107.0 L431.7 107.0 L432.6 107.0 L433.4 107.0 L434.2 107.0 L435.0 107.0 L435.8 107.0 L436.6 107.0 L437.4 107.0 L438.2 107.0 L439.0 107.0 L439.8 107.0 L440.6 107.0 L441.4 107.0 L442.2 116.1 L443.1 116.1 L443.9 116.1 L444.7 116.1 L445.5 116.1 L446.3 116.1 L447.1 116.1 L447.9 116.1 L448.7 117.4 L449.5 122.7 L450.3 122.7 L451.1 122.7 L451.9 122.7 L452.7 104.7 L453.6 95.0 L454.4 105.1 L455.2 98.3 L456.0 100.0 L456.8 100.4 L457.6 98.1 L458.4 97.4 L459.2 98.2 L460.0 98.2 L460.8 98.2 L461.6 98.2 L462.4 98.2 L463.3 98.2 L464.1 98.2 L464.9 98.2 L465.7 98.2 L466.5 98.2 L467.3 98.2 L468.1 98.2 L468.9 98.2 L469.7 98.2 L470.5 98.2 L471.3 98.2 L472.1 98.2 L472.9 98.2 L473.8 90.0 L474.6 87.3 L475.4 85.6 L476.2 90.4 L477.0 103.4 L477.8 100.6 L478.6 97.3 L479.4 99.9 L480.2 99.9 L481.0 99.9 L481.8 99.9 L482.6 99.9 L483.5 99.9 L484.3 99.9 L485.1 99.9 L485.9 99.9 L486.7 99.9 L487.5 99.9 L488.3 99.9 L489.1 99.9 L489.9 99.9 L490.7 99.9 L491.5 99.9 L492.3 97.7 L493.1 79.7 L494.0 81.9 L494.8 84.7 L495.6 99.6 L496.4 99.7 L497.2 88.9 L498.0 90.3 L498.8 91.6 L499.6 91.6 L500.4 91.6 L501.2 91.6 L502.0 91.6 L502.8 95.7 L503.7 97.2 L504.5 97.2 L505.3 103.9 L506.1 102.7 L506.9 102.8 L507.7 101.8 L508.5 87.6 L509.3 80.7 L510.1 85.2 L510.9 89.0 L511.7 84.6 L512.5 84.6 L513.3 84.6 L514.2 84.6 L515.0 84.6 L515.8 84.6 L516.6 84.6 L517.4 84.6 L518.2 84.6 L519.0 84.6 L519.8 84.6 L520.6 84.6 L521.4 84.6 L522.2 84.6 L523.0 84.6 L523.9 84.6 L524.7 84.6 L525.5 84.6 L526.3 84.6 L527.1 84.6 L527.9 84.6 L528.7 84.6 L529.5 84.6 L530.3 84.6 L531.1 84.6 L531.9 84.6 L532.7 84.6 L533.5 84.6 L534.4 84.6 L535.2 84.6 L536.0 84.6 L536.8 84.6 L537.6 84.6 L538.4 84.6 L539.2 84.6 L540.0 84.6 L540.8 84.6 L541.6 84.6 L542.4 84.6 L543.2 84.6 L544.0 84.6 L544.9 84.6 L545.7 84.6 L546.5 84.6 L547.3 84.6 L548.1 84.6 L548.9 84.6 L549.7 84.6 L550.5 84.6 L551.3 84.6 L552.1 84.6 L552.9 84.6 L553.7 79.5 L554.6 65.8 L555.4 67.8 L556.2 66.5 L557.0 64.6 L557.8 62.0 L558.6 54.3 L559.4 51.8 L560.2 51.8 L561.0 51.8 L561.8 51.8 L562.6 51.8 L563.4 51.8 L564.2 51.8 L565.1 51.8 L565.9 51.8 L566.7 51.8 L567.5 50.0 L568.3 58.2 L569.1 53.1 L569.9 57.4 L570.7 47.7 L571.5 53.0 L572.3 53.0 L573.1 53.0 L573.9 53.0 L574.8 53.0 L575.6 53.0 L576.4 53.0 L577.2 53.0 L578.0 53.0 L578.8 53.0 L579.6 53.0 L580.4 53.0 L581.2 53.0 L582.0 53.0 L582.8 53.0 L583.6 53.0 L584.4 53.0 L585.3 53.0 L586.1 53.0 L586.9 53.0 L587.7 53.0 L588.5 53.0 L589.3 53.0 L590.1 53.0 L590.9 53.0 L591.7 53.0 L592.5 53.0 L593.3 51.1 L594.1 50.2 L595.0 32.2 L595.8 38.4 L596.6 41.1 L597.4 43.2 L598.2 43.2 L599.0 43.2 L599.8 40.2 L600.6 49.1 L601.4 49.1 L602.2 49.1 L603.0 49.1 L603.8 49.1 L604.6 48.7 L605.5 51.0 L606.3 56.4 L607.1 56.4 L607.9 56.4 L608.7 55.4 L609.5 62.1 L610.3 50.1 L611.1 57.7 L611.9 61.3 L612.7 52.6 L613.5 57.6 L614.3 55.7 L615.1 50.9 L616.0 50.9 L616.8 50.9 L617.6 50.9 L618.4 50.9 L619.2 50.9 L620.0 50.9 L620.8 46.2 L621.6 32.1 L622.4 39.6 L623.2 46.1 L624.0 52.6 L624.8 60.1 L625.7 57.2 L626.5 51.4 L627.3 57.9 L628.1 57.9 L628.9 57.9 L629.7 57.9 L630.5 57.9 L631.3 57.9 L632.1 57.9 L632.9 57.9 L633.7 57.9 L634.5 57.9 L635.3 57.9 L636.2 57.9 L637.0 57.9 L637.8 51.2 L638.6 51.6 L639.4 51.6 L640.2 51.6 L641.0 51.6 L641.8 51.6 L642.6 52.8 L643.4 50.7 L644.2 55.1 L645.0 58.8 L645.9 52.2 L646.7 49.6 L647.5 49.6 L648.3 49.6 L649.1 49.6 L649.9 49.6 L650.7 49.6 L651.5 49.6 L652.3 49.6 L653.1 49.6 L653.9 49.6 L654.7 49.6 L655.5 49.6 L656.4 49.6 L657.2 49.6 L658.0 49.6 L658.8 49.6 L659.6 49.6 L660.4 49.6 L661.2 49.6 L662.0 49.6 L662.8 49.6 L663.6 49.6 L664.4 49.6 L665.2 49.6 L666.1 49.6 L666.9 49.6 L667.7 49.6 L668.5 49.6 L669.3 49.6 L670.1 49.6 L670.9 49.6 L671.7 49.6 L672.5 49.6 L673.3 49.6 L674.1 49.6 L674.9 49.6 L675.7 36.0 L676.6 36.0 L677.4 36.0 L678.2 36.0 L679.0 36.0 L679.8 36.0 L680.6 36.0 L681.4 36.0 L682.2 36.0 L683.0 36.0 L683.8 38.9 L684.6 40.9 L685.4 38.3 L686.3 39.1 L687.1 39.1 L687.9 37.6 L688.7 37.6 L689.5 37.6 L690.3 37.6 L691.1 37.6 L691.9 46.9 L692.7 47.3 L693.5 52.7 L694.3 46.1 L695.1 45.0 L695.9 45.0 L696.8 45.0 L697.6 45.0 L698.4 47.6 L699.2 50.1 L700.0 56.6 L700.8 56.6 L701.6 56.6 L702.4 56.6 L703.2 56.6 L704.0 56.6 L704.8 56.6 L705.6 56.6 L706.4 56.6 L707.3 56.6 L708.1 56.6 L708.9 56.6 L709.7 56.6 L710.5 56.6 L711.3 56.6 L712.1 56.6 L712.9 56.6 L713.7 56.6 L714.5 72.5 L715.3 72.5 L716.1 72.5 L717.0 72.5 L717.8 72.5 L718.6 72.5 L719.4 72.5 L720.2 72.5 L721.0 72.5 L721.8 72.5 L722.6 72.5 L723.4 72.5 L724.2 69.9 L725.0 79.0 L725.8 72.1 L726.6 72.1 L727.5 72.1 L728.3 72.1 L729.1 72.1 L729.9 72.1 L730.7 72.1 L731.5 72.1 L732.3 72.1 L733.1 73.3 L733.9 69.4 L734.7 56.8 L735.5 54.9 L736.3 54.7 L737.2 62.4 L738.0 63.3 L738.8 61.1 L739.6 63.0 L740.4 58.1 L741.2 58.6 L742.0 63.0"/><path class="ln" style="stroke:var(--series-2)" d="M52.0 188.3 L52.8 188.3 L53.6 188.3 L54.4 188.3 L55.2 188.3 L56.0 188.3 L56.8 188.3 L57.7 188.3 L58.5 188.3 L59.3 188.3 L60.1 188.3 L60.9 188.3 L61.7 188.3 L62.5 188.3 L63.3 188.3 L64.1 188.3 L64.9 188.3 L65.7 188.3 L66.5 188.3 L67.4 188.3 L68.2 188.3 L69.0 188.3 L69.8 188.3 L70.6 188.3 L71.4 188.3 L72.2 188.3 L73.0 188.3 L73.8 188.3 L74.6 188.3 L75.4 188.3 L76.2 188.3 L77.0 188.3 L77.9 188.3 L78.7 188.3 L79.5 188.3 L80.3 187.1 L81.1 187.4 L81.9 186.8 L82.7 188.2 L83.5 188.2 L84.3 193.7 L85.1 186.2 L85.9 185.4 L86.7 185.4 L87.6 185.4 L88.4 185.4 L89.2 185.4 L90.0 185.4 L90.8 185.4 L91.6 185.4 L92.4 185.4 L93.2 185.4 L94.0 185.4 L94.8 185.4 L95.6 185.4 L96.4 185.4 L97.2 185.4 L98.1 185.4 L98.9 185.4 L99.7 185.4 L100.5 185.4 L101.3 185.4 L102.1 185.4 L102.9 185.4 L103.7 185.4 L104.5 189.5 L105.3 180.4 L106.1 175.3 L106.9 163.5 L107.7 153.1 L108.6 152.7 L109.4 148.1 L110.2 145.6 L111.0 148.5 L111.8 148.5 L112.6 148.5 L113.4 148.5 L114.2 148.5 L115.0 148.5 L115.8 148.5 L116.6 148.5 L117.4 148.5 L118.3 148.5 L119.1 148.5 L119.9 148.5 L120.7 148.5 L121.5 148.5 L122.3 148.5 L123.1 148.5 L123.9 148.5 L124.7 148.5 L125.5 148.5 L126.3 148.5 L127.1 148.5 L127.9 148.5 L128.8 148.5 L129.6 148.5 L130.4 148.5 L131.2 148.5 L132.0 148.5 L132.8 145.2 L133.6 145.5 L134.4 145.5 L135.2 145.5 L136.0 145.5 L136.8 145.5 L137.6 136.7 L138.5 141.9 L139.3 136.5 L140.1 133.6 L140.9 130.4 L141.7 124.0 L142.5 130.1 L143.3 135.1 L144.1 135.1 L144.9 135.1 L145.7 135.1 L146.5 135.1 L147.3 135.1 L148.1 135.1 L149.0 135.1 L149.8 135.1 L150.6 135.1 L151.4 135.1 L152.2 135.1 L153.0 135.1 L153.8 135.1 L154.6 135.1 L155.4 135.1 L156.2 135.1 L157.0 135.1 L157.8 135.1 L158.7 135.1 L159.5 135.1 L160.3 135.1 L161.1 135.1 L161.9 135.1 L162.7 135.1 L163.5 135.1 L164.3 135.1 L165.1 135.1 L165.9 135.1 L166.7 135.1 L167.5 135.1 L168.3 135.1 L169.2 135.1 L170.0 135.1 L170.8 135.1 L171.6 135.1 L172.4 135.1 L173.2 135.1 L174.0 135.1 L174.8 138.8 L175.6 141.5 L176.4 141.5 L177.2 141.5 L178.0 141.5 L178.9 145.1 L179.7 144.2 L180.5 142.7 L181.3 142.7 L182.1 142.7 L182.9 142.7 L183.7 142.7 L184.5 142.7 L185.3 142.7 L186.1 142.7 L186.9 141.0 L187.7 143.9 L188.5 143.9 L189.4 143.9 L190.2 149.6 L191.0 162.4 L191.8 162.4 L192.6 162.4 L193.4 163.7 L194.2 165.7 L195.0 165.7 L195.8 165.7 L196.6 165.7 L197.4 165.7 L198.2 165.7 L199.0 165.7 L199.9 165.7 L200.7 165.7 L201.5 165.7 L202.3 165.7 L203.1 165.7 L203.9 165.7 L204.7 165.7 L205.5 165.7 L206.3 165.7 L207.1 165.7 L207.9 165.7 L208.7 165.7 L209.6 165.7 L210.4 165.7 L211.2 165.7 L212.0 165.7 L212.8 165.7 L213.6 165.7 L214.4 165.7 L215.2 165.7 L216.0 165.7 L216.8 165.7 L217.6 165.7 L218.4 165.7 L219.2 165.7 L220.1 165.3 L220.9 167.7 L221.7 144.4 L222.5 144.3 L223.3 144.3 L224.1 162.6 L224.9 162.6 L225.7 156.4 L226.5 175.0 L227.3 175.8 L228.1 176.8 L228.9 176.5 L229.8 176.5 L230.6 176.5 L231.4 176.5 L232.2 176.5 L233.0 176.5 L233.8 176.5 L234.6 176.5 L235.4 176.5 L236.2 176.5 L237.0 170.2 L237.8 175.8 L238.6 186.4 L239.4 191.7 L240.3 191.7 L241.1 191.7 L241.9 191.7 L242.7 191.7 L243.5 191.7 L244.3 191.7 L245.1 191.7 L245.9 191.7 L246.7 181.6 L247.5 183.9 L248.3 179.1 L249.1 185.3 L250.0 185.3 L250.8 185.3 L251.6 185.3 L252.4 185.3 L253.2 185.3 L254.0 185.3 L254.8 185.3 L255.6 185.3 L256.4 185.3 L257.2 185.3 L258.0 185.3 L258.8 185.3 L259.6 182.1 L260.5 183.3 L261.3 181.4 L262.1 191.1 L262.9 198.3 L263.7 196.8 L264.5 194.7 L265.3 194.7 L266.1 194.7 L266.9 194.7 L267.7 194.7 L268.5 194.7 L269.3 194.7 L270.1 194.7 L271.0 194.7 L271.8 194.7 L272.6 194.7 L273.4 194.7 L274.2 194.7 L275.0 194.7 L275.8 194.7 L276.6 194.7 L277.4 194.7 L278.2 194.7 L279.0 194.7 L279.8 194.7 L280.7 194.7 L281.5 194.7 L282.3 194.7 L283.1 194.7 L283.9 193.9 L284.7 191.0 L285.5 195.0 L286.3 196.4 L287.1 201.2 L287.9 201.4 L288.7 201.8 L289.5 203.4 L290.3 203.4 L291.2 203.4 L292.0 200.4 L292.8 201.5 L293.6 198.7 L294.4 188.3 L295.2 191.4 L296.0 187.9 L296.8 163.2 L297.6 160.0 L298.4 167.7 L299.2 168.5 L300.0 171.9 L300.9 176.4 L301.7 178.2 L302.5 178.2 L303.3 178.2 L304.1 178.2 L304.9 171.6 L305.7 174.5 L306.5 176.3 L307.3 176.3 L308.1 176.3 L308.9 176.3 L309.7 176.3 L310.5 176.3 L311.4 176.3 L312.2 176.3 L313.0 182.5 L313.8 175.2 L314.6 177.6 L315.4 176.5 L316.2 176.5 L317.0 176.5 L317.8 176.5 L318.6 176.5 L319.4 176.5 L320.2 176.5 L321.1 175.0 L321.9 178.5 L322.7 178.5 L323.5 178.5 L324.3 178.5 L325.1 178.5 L325.9 178.5 L326.7 178.5 L327.5 178.5 L328.3 178.5 L329.1 178.5 L329.9 178.5 L330.7 178.5 L331.6 178.5 L332.4 178.5 L333.2 178.5 L334.0 178.5 L334.8 178.5 L335.6 178.5 L336.4 178.5 L337.2 178.5 L338.0 178.5 L338.8 178.5 L339.6 178.5 L340.4 178.5 L341.3 167.4 L342.1 173.8 L342.9 173.8 L343.7 173.8 L344.5 173.8 L345.3 173.8 L346.1 173.8 L346.9 173.8 L347.7 173.8 L348.5 173.8 L349.3 173.8 L350.1 173.8 L350.9 173.8 L351.8 173.8 L352.6 173.8 L353.4 173.8 L354.2 173.8 L355.0 170.6 L355.8 182.2 L356.6 191.7 L357.4 191.7 L358.2 191.7 L359.0 191.7 L359.8 191.7 L360.6 191.7 L361.4 191.7 L362.3 176.9 L363.1 162.2 L363.9 171.9 L364.7 171.1 L365.5 167.3 L366.3 171.6 L367.1 170.4 L367.9 161.2 L368.7 164.3 L369.5 168.3 L370.3 168.3 L371.1 168.3 L372.0 168.3 L372.8 168.3 L373.6 168.3 L374.4 168.3 L375.2 168.3 L376.0 168.3 L376.8 168.3 L377.6 168.3 L378.4 168.3 L379.2 168.3 L380.0 168.3 L380.8 168.3 L381.6 168.3 L382.5 168.3 L383.3 168.3 L384.1 168.3 L384.9 168.3 L385.7 168.3 L386.5 168.3 L387.3 168.3 L388.1 168.3 L388.9 168.3 L389.7 168.3 L390.5 169.2 L391.3 166.1 L392.2 168.4 L393.0 154.3 L393.8 155.1 L394.6 151.2 L395.4 142.1 L396.2 138.0 L397.0 126.5 L397.8 131.3 L398.6 122.9 L399.4 128.1 L400.2 131.2 L401.0 131.2 L401.8 131.2 L402.7 131.2 L403.5 131.2 L404.3 131.2 L405.1 134.4 L405.9 130.7 L406.7 130.8 L407.5 111.9 L408.3 111.2 L409.1 111.2 L409.9 110.3 L410.7 107.4 L411.5 104.2 L412.4 109.5 L413.2 109.5 L414.0 109.5 L414.8 109.5 L415.6 109.5 L416.4 109.5 L417.2 109.5 L418.0 109.5 L418.8 109.5 L419.6 109.5 L420.4 109.5 L421.2 109.5 L422.0 109.5 L422.9 109.5 L423.7 109.5 L424.5 109.5 L425.3 109.5 L426.1 109.5 L426.9 109.5 L427.7 109.5 L428.5 109.5 L429.3 109.5 L430.1 109.5 L430.9 109.5 L431.7 109.5 L432.6 109.5 L433.4 109.5 L434.2 109.5 L435.0 109.5 L435.8 109.5 L436.6 109.5 L437.4 109.7 L438.2 106.7 L439.0 100.5 L439.8 100.8 L440.6 100.8 L441.4 100.8 L442.2 103.9 L443.1 101.9 L443.9 101.9 L444.7 101.9 L445.5 101.9 L446.3 105.0 L447.1 105.0 L447.9 105.0 L448.7 105.0 L449.5 105.0 L450.3 106.8 L451.1 106.8 L451.9 106.8 L452.7 88.5 L453.6 78.6 L454.4 88.8 L455.2 82.0 L456.0 76.4 L456.8 79.5 L457.6 77.3 L458.4 77.3 L459.2 77.3 L460.0 77.3 L460.8 77.3 L461.6 78.8 L462.4 89.0 L463.3 89.0 L464.1 85.4 L464.9 85.0 L465.7 84.0 L466.5 76.7 L467.3 77.2 L468.1 72.4 L468.9 72.4 L469.7 72.4 L470.5 72.4 L471.3 72.4 L472.1 72.4 L472.9 74.7 L473.8 74.7 L474.6 67.4 L475.4 65.7 L476.2 70.6 L477.0 83.9 L477.8 87.4 L478.6 87.1 L479.4 87.1 L480.2 87.1 L481.0 87.1 L481.8 87.1 L482.6 87.1 L483.5 87.5 L484.3 101.0 L485.1 101.7 L485.9 91.9 L486.7 98.8 L487.5 92.9 L488.3 92.9 L489.1 92.9 L489.9 92.9 L490.7 92.9 L491.5 92.9 L492.3 90.7 L493.1 72.6 L494.0 69.3 L494.8 72.6 L495.6 72.6 L496.4 72.7 L497.2 87.6 L498.0 87.3 L498.8 98.7 L499.6 107.4 L500.4 108.2 L501.2 108.2 L502.0 113.4 L502.8 117.6 L503.7 116.1 L504.5 126.9 L505.3 135.6 L506.1 134.7 L506.9 134.7 L507.7 134.7 L508.5 134.7 L509.3 134.7 L510.1 139.1 L510.9 142.6 L511.7 138.6 L512.5 138.6 L513.3 138.6 L514.2 138.6 L515.0 138.6 L515.8 138.6 L516.6 138.6 L517.4 138.6 L518.2 138.6 L519.0 138.6 L519.8 138.6 L520.6 138.6 L521.4 138.6 L522.2 138.6 L523.0 138.6 L523.9 138.6 L524.7 138.6 L525.5 138.6 L526.3 138.6 L527.1 138.6 L527.9 138.6 L528.7 138.6 L529.5 138.6 L530.3 138.6 L531.1 138.6 L531.9 138.6 L532.7 138.6 L533.5 138.6 L534.4 138.6 L535.2 138.6 L536.0 138.6 L536.8 138.6 L537.6 138.6 L538.4 138.6 L539.2 138.6 L540.0 138.6 L540.8 138.6 L541.6 138.6 L542.4 138.6 L543.2 138.6 L544.0 138.6 L544.9 138.6 L545.7 138.6 L546.5 138.6 L547.3 138.6 L548.1 138.6 L548.9 138.6 L549.7 138.6 L550.5 138.6 L551.3 138.6 L552.1 138.6 L552.9 138.6 L553.7 138.6 L554.6 138.6 L555.4 138.6 L556.2 138.6 L557.0 138.6 L557.8 138.6 L558.6 138.6 L559.4 138.6 L560.2 138.6 L561.0 138.6 L561.8 138.6 L562.6 138.6 L563.4 138.6 L564.2 138.6 L565.1 138.6 L565.9 138.6 L566.7 138.6 L567.5 136.9 L568.3 144.4 L569.1 139.7 L569.9 143.6 L570.7 134.7 L571.5 139.6 L572.3 139.6 L573.1 139.6 L573.9 139.6 L574.8 139.6 L575.6 139.6 L576.4 139.6 L577.2 139.6 L578.0 139.6 L578.8 139.6 L579.6 139.6 L580.4 139.6 L581.2 139.6 L582.0 139.6 L582.8 139.6 L583.6 139.6 L584.4 139.6 L585.3 139.6 L586.1 139.6 L586.9 146.0 L587.7 142.0 L588.5 142.0 L589.3 142.0 L590.1 142.0 L590.9 142.0 L591.7 142.0 L592.5 144.2 L593.3 142.5 L594.1 141.6 L595.0 125.3 L595.8 131.0 L596.6 133.4 L597.4 135.3 L598.2 135.3 L599.0 135.3 L599.8 132.6 L600.6 140.6 L601.4 140.6 L602.2 140.6 L603.0 140.6 L603.8 140.6 L604.6 140.3 L605.5 142.4 L606.3 147.3 L607.1 147.3 L607.9 147.3 L608.7 146.4 L609.5 152.4 L610.3 141.5 L611.1 148.5 L611.9 151.8 L612.7 143.9 L613.5 148.5 L614.3 150.6 L615.1 157.1 L616.0 161.5 L616.8 161.5 L617.6 161.5 L618.4 161.5 L619.2 161.5 L620.0 161.5 L620.8 157.3 L621.6 144.8 L622.4 151.5 L623.2 157.2 L624.0 163.0 L624.8 169.7 L625.7 167.2 L626.5 161.9 L627.3 167.8 L628.1 167.8 L628.9 167.8 L629.7 167.8 L630.5 167.8 L631.3 167.8 L632.1 167.8 L632.9 167.8 L633.7 167.8 L634.5 167.8 L635.3 167.8 L636.2 167.8 L637.0 167.8 L637.8 161.8 L638.6 162.1 L639.4 162.1 L640.2 162.1 L641.0 162.1 L641.8 162.1 L642.6 162.1 L643.4 162.1 L644.2 162.1 L645.0 162.1 L645.9 162.1 L646.7 162.1 L647.5 162.1 L648.3 162.1 L649.1 171.2 L649.9 171.2 L650.7 171.2 L651.5 171.2 L652.3 171.2 L653.1 171.2 L653.9 171.2 L654.7 171.2 L655.5 171.2 L656.4 176.1 L657.2 176.4 L658.0 176.4 L658.8 176.4 L659.6 176.4 L660.4 176.4 L661.2 176.4 L662.0 176.4 L662.8 176.4 L663.6 176.4 L664.4 176.4 L665.2 176.4 L666.1 176.4 L666.9 176.4 L667.7 176.4 L668.5 176.4 L669.3 180.9 L670.1 179.9 L670.9 179.9 L671.7 179.9 L672.5 179.9 L673.3 197.6 L674.1 197.6 L674.9 197.6 L675.7 186.0 L676.6 186.0 L677.4 186.0 L678.2 186.0 L679.0 186.0 L679.8 186.0 L680.6 186.0 L681.4 186.0 L682.2 186.0 L683.0 186.0 L683.8 188.5 L684.6 190.2 L685.4 187.9 L686.3 188.6 L687.1 188.6 L687.9 185.6 L688.7 189.3 L689.5 189.3 L690.3 189.3 L691.1 189.3 L691.9 189.3 L692.7 189.3 L693.5 189.3 L694.3 189.3 L695.1 189.3 L695.9 189.3 L696.8 189.3 L697.6 189.3 L698.4 191.5 L699.2 193.6 L700.0 199.2 L700.8 199.2 L701.6 199.2 L702.4 199.2 L703.2 199.2 L704.0 199.2 L704.8 199.2 L705.6 199.2 L706.4 199.2 L707.3 199.2 L708.1 199.2 L708.9 199.2 L709.7 199.2 L710.5 199.2 L711.3 199.2 L712.1 199.2 L712.9 199.2 L713.7 199.2 L714.5 212.5 L715.3 216.7 L716.1 216.7 L717.0 216.7 L717.8 216.7 L718.6 216.7 L719.4 216.7 L720.2 216.7 L721.0 216.7 L721.8 216.7 L722.6 216.7 L723.4 216.7 L724.2 214.5 L725.0 222.2 L725.8 216.2 L726.6 222.3 L727.5 229.7 L728.3 233.9 L729.1 233.9 L729.9 233.9 L730.7 233.9 L731.5 233.9 L732.3 227.9 L733.1 228.8 L733.9 225.1 L734.7 213.6 L735.5 211.9 L736.3 211.7 L737.2 218.5 L738.0 218.3 L738.8 218.3 L739.6 218.3 L740.4 218.3 L741.2 218.3 L742.0 218.3"/><text class="axis" x="52.0" y="272" text-anchor="start">2021-11</text><text class="axis" x="397.0" y="272" text-anchor="middle">2024-03</text><text class="axis" x="742.0" y="272" text-anchor="end">2026-07</text>
+      <g class="hoverlayer" hidden>
+        <line class="crosshair" y1="16" y2="250"/>
+      </g>
+      <rect class="hit" x="52" y="16" width="690" height="234" fill="transparent"/>
+    </svg>
+    <div class="tip" hidden></div>
+  </div>
+  <script type="application/json" class="chart-data">{"dates":["2021-11-15","2021-11-17","2021-11-19","2021-11-21","2021-11-23","2021-11-25","2021-11-27","2021-11-29","2021-12-01","2021-12-03","2021-12-05","2021-12-07","2021-12-09","2021-12-11","2021-12-13","2021-12-15","2021-12-17","2021-12-19","2021-12-21","2021-12-23","2021-12-25","2021-12-27","2021-12-29","2021-12-31","2022-01-02","2022-01-04","2022-01-06","2022-01-08","2022-01-10","2022-01-12","2022-01-14","2022-01-16","2022-01-18","2022-01-20","2022-01-22","2022-01-24","2022-01-26","2022-01-28","2022-01-30","2022-02-01","2022-02-03","2022-02-05","2022-02-07","2022-02-09","2022-02-11","2022-02-13","2022-02-15","2022-02-17","2022-02-19","2022-02-21","2022-02-23","2022-02-25","2022-02-27","2022-03-01","2022-03-03","2022-03-05","2022-03-07","2022-03-09","2022-03-11","2022-03-13","2022-03-15","2022-03-17","2022-03-19","2022-03-21","2022-03-23","2022-03-25","2022-03-27","2022-03-29","2022-03-31","2022-04-02","2022-04-04","2022-04-06","2022-04-08","2022-04-10","2022-04-12","2022-04-14","2022-04-16","2022-04-18","2022-04-20","2022-04-22","2022-04-24","2022-04-26","2022-04-28","2022-04-30","2022-05-02","2022-05-04","2022-05-06","2022-05-08","2022-05-10","2022-05-12","2022-05-14","2022-05-16","2022-05-18","2022-05-20","2022-05-22","2022-05-24","2022-05-26","2022-05-28","2022-05-30","2022-06-01","2022-06-03","2022-06-05","2022-06-07","2022-06-09","2022-06-11","2022-06-13","2022-06-15","2022-06-17","2022-06-19","2022-06-21","2022-06-23","2022-06-25","2022-06-27","2022-06-29","2022-07-01","2022-07-03","2022-07-05","2022-07-07","2022-07-09","2022-07-11","2022-07-13","2022-07-15","2022-07-17","2022-07-19","2022-07-21","2022-07-23","2022-07-25","2022-07-27","2022-07-29","2022-07-31","2022-08-02","2022-08-04","2022-08-06","2022-08-08","2022-08-10","2022-08-12","2022-08-14","2022-08-16","2022-08-18","2022-08-20","2022-08-22","2022-08-24","2022-08-26","2022-08-28","2022-08-30","2022-09-01","2022-09-03","2022-09-05","2022-09-07","2022-09-09","2022-09-11","2022-09-13","2022-09-15","2022-09-17","2022-09-19","2022-09-21","2022-09-23","2022-09-25","2022-09-27","2022-09-29","2022-10-01","2022-10-03","2022-10-05","2022-10-07","2022-10-09","2022-10-11","2022-10-13","2022-10-15","2022-10-17","2022-10-19","2022-10-21","2022-10-23","2022-10-25","2022-10-27","2022-10-29","2022-10-31","2022-11-02","2022-11-04","2022-11-06","2022-11-08","2022-11-10","2022-11-12","2022-11-14","2022-11-16","2022-11-18","2022-11-20","2022-11-22","2022-11-24","2022-11-26","2022-11-28","2022-11-30","2022-12-02","2022-12-04","2022-12-06","2022-12-08","2022-12-10","2022-12-12","2022-12-14","2022-12-16","2022-12-18","2022-12-20","2022-12-22","2022-12-24","2022-12-26","2022-12-28","2022-12-30","2023-01-01","2023-01-03","2023-01-05","2023-01-07","2023-01-09","2023-01-11","2023-01-13","2023-01-15","2023-01-17","2023-01-19","2023-01-21","2023-01-23","2023-01-25","2023-01-27","2023-01-29","2023-01-31","2023-02-02","2023-02-04","2023-02-06","2023-02-08","2023-02-10","2023-02-12","2023-02-14","2023-02-16","2023-02-18","2023-02-20","2023-02-22","2023-02-24","2023-02-26","2023-02-28","2023-03-02","2023-03-04","2023-03-06","2023-03-08","2023-03-10","2023-03-12","2023-03-14","2023-03-16","2023-03-18","2023-03-20","2023-03-22","2023-03-24","2023-03-26","2023-03-28","2023-03-30","2023-04-01","2023-04-03","2023-04-05","2023-04-07","2023-04-09","2023-04-11","2023-04-13","2023-04-15","2023-04-17","2023-04-19","2023-04-21","2023-04-23","2023-04-25","2023-04-27","2023-04-29","2023-05-01","2023-05-03","2023-05-05","2023-05-07","2023-05-09","2023-05-11","2023-05-13","2023-05-15","2023-05-17","2023-05-19","2023-05-21","2023-05-23","2023-05-25","2023-05-27","2023-05-29","2023-05-31","2023-06-02","2023-06-04","2023-06-06","2023-06-08","2023-06-10","2023-06-12","2023-06-14","2023-06-16","2023-06-18","2023-06-20","2023-06-22","2023-06-24","2023-06-26","2023-06-28","2023-06-30","2023-07-02","2023-07-04","2023-07-06","2023-07-08","2023-07-10","2023-07-12","2023-07-14","2023-07-16","2023-07-18","2023-07-20","2023-07-22","2023-07-24","2023-07-26","2023-07-28","2023-07-30","2023-08-01","2023-08-03","2023-08-05","2023-08-07","2023-08-09","2023-08-11","2023-08-13","2023-08-15","2023-08-17","2023-08-19","2023-08-21","2023-08-23","2023-08-25","2023-08-27","2023-08-29","2023-08-31","2023-09-02","2023-09-04","2023-09-06","2023-09-08","2023-09-10","2023-09-12","2023-09-14","2023-09-16","2023-09-18","2023-09-20","2023-09-22","2023-09-24","2023-09-26","2023-09-28","2023-09-30","2023-10-02","2023-10-04","2023-10-06","2023-10-08","2023-10-10","2023-10-12","2023-10-14","2023-10-16","2023-10-18","2023-10-20","2023-10-22","2023-10-24","2023-10-26","2023-10-28","2023-10-30","2023-11-01","2023-11-03","2023-11-05","2023-11-07","2023-11-09","2023-11-11","2023-11-13","2023-11-15","2023-11-17","2023-11-19","2023-11-21","2023-11-23","2023-11-25","2023-11-27","2023-11-29","2023-12-01","2023-12-03","2023-12-05","2023-12-07","2023-12-09","2023-12-11","2023-12-13","2023-12-15","2023-12-17","2023-12-19","2023-12-21","2023-12-23","2023-12-25","2023-12-27","2023-12-29","2023-12-31","2024-01-02","2024-01-04","2024-01-06","2024-01-08","2024-01-10","2024-01-12","2024-01-14","2024-01-16","2024-01-18","2024-01-20","2024-01-22","2024-01-24","2024-01-26","2024-01-28","2024-01-30","2024-02-01","2024-02-03","2024-02-05","2024-02-07","2024-02-09","2024-02-11","2024-02-13","2024-02-15","2024-02-17","2024-02-19","2024-02-21","2024-02-23","2024-02-25","2024-02-27","2024-02-29","2024-03-02","2024-03-04","2024-03-06","2024-03-08","2024-03-10","2024-03-12","2024-03-14","2024-03-16","2024-03-18","2024-03-20","2024-03-22","2024-03-24","2024-03-26","2024-03-28","2024-03-30","2024-04-01","2024-04-03","2024-04-05","2024-04-07","2024-04-09","2024-04-11","2024-04-13","2024-04-15","2024-04-17","2024-04-19","2024-04-21","2024-04-23","2024-04-25","2024-04-27","2024-04-29","2024-05-01","2024-05-03","2024-05-05","2024-05-07","2024-05-09","2024-05-11","2024-05-13","2024-05-15","2024-05-17","2024-05-19","2024-05-21","2024-05-23","2024-05-25","2024-05-27","2024-05-29","2024-05-31","2024-06-02","2024-06-04","2024-06-06","2024-06-08","2024-06-10","2024-06-12","2024-06-14","2024-06-16","2024-06-18","2024-06-20","2024-06-22","2024-06-24","2024-06-26","2024-06-28","2024-06-30","2024-07-02","2024-07-04","2024-07-06","2024-07-08","2024-07-10","2024-07-12","2024-07-14","2024-07-16","2024-07-18","2024-07-20","2024-07-22","2024-07-24","2024-07-26","2024-07-28","2024-07-30","2024-08-01","2024-08-03","2024-08-05","2024-08-07","2024-08-09","2024-08-11","2024-08-13","2024-08-15","2024-08-17","2024-08-19","2024-08-21","2024-08-23","2024-08-25","2024-08-27","2024-08-29","2024-08-31","2024-09-02","2024-09-04","2024-09-06","2024-09-08","2024-09-10","2024-09-12","2024-09-14","2024-09-16","2024-09-18","2024-09-20","2024-09-22","2024-09-24","2024-09-26","2024-09-28","2024-09-30","2024-10-02","2024-10-04","2024-10-06","2024-10-08","2024-10-10","2024-10-12","2024-10-14","2024-10-16","2024-10-18","2024-10-20","2024-10-22","2024-10-24","2024-10-26","2024-10-28","2024-10-30","2024-11-01","2024-11-03","2024-11-05","2024-11-07","2024-11-09","2024-11-11","2024-11-13","2024-11-15","2024-11-17","2024-11-19","2024-11-21","2024-11-23","2024-11-25","2024-11-27","2024-11-29","2024-12-01","2024-12-03","2024-12-05","2024-12-07","2024-12-09","2024-12-11","2024-12-13","2024-12-15","2024-12-17","2024-12-19","2024-12-21","2024-12-23","2024-12-25","2024-12-27","2024-12-29","2024-12-31","2025-01-02","2025-01-04","2025-01-06","2025-01-08","2025-01-10","2025-01-12","2025-01-14","2025-01-16","2025-01-18","2025-01-20","2025-01-22","2025-01-24","2025-01-26","2025-01-28","2025-01-30","2025-02-01","2025-02-03","2025-02-05","2025-02-07","2025-02-09","2025-02-11","2025-02-13","2025-02-15","2025-02-17","2025-02-19","2025-02-21","2025-02-23","2025-02-25","2025-02-27","2025-03-01","2025-03-03","2025-03-05","2025-03-07","2025-03-09","2025-03-11","2025-03-13","2025-03-15","2025-03-17","2025-03-19","2025-03-21","2025-03-23","2025-03-25","2025-03-27","2025-03-29","2025-03-31","2025-04-02","2025-04-04","2025-04-06","2025-04-08","2025-04-10","2025-04-12","2025-04-14","2025-04-16","2025-04-18","2025-04-20","2025-04-22","2025-04-24","2025-04-26","2025-04-28","2025-04-30","2025-05-02","2025-05-04","2025-05-06","2025-05-08","2025-05-10","2025-05-12","2025-05-14","2025-05-16","2025-05-18","2025-05-20","2025-05-22","2025-05-24","2025-05-26","2025-05-28","2025-05-30","2025-06-01","2025-06-03","2025-06-05","2025-06-07","2025-06-09","2025-06-11","2025-06-13","2025-06-15","2025-06-17","2025-06-19","2025-06-21","2025-06-23","2025-06-25","2025-06-27","2025-06-29","2025-07-01","2025-07-03","2025-07-05","2025-07-07","2025-07-09","2025-07-11","2025-07-13","2025-07-15","2025-07-17","2025-07-19","2025-07-21","2025-07-23","2025-07-25","2025-07-27","2025-07-29","2025-07-31","2025-08-02","2025-08-04","2025-08-06","2025-08-08","2025-08-10","2025-08-12","2025-08-14","2025-08-16","2025-08-18","2025-08-20","2025-08-22","2025-08-24","2025-08-26","2025-08-28","2025-08-30","2025-09-01","2025-09-03","2025-09-05","2025-09-07","2025-09-09","2025-09-11","2025-09-13","2025-09-15","2025-09-17","2025-09-19","2025-09-21","2025-09-23","2025-09-25","2025-09-27","2025-09-29","2025-10-01","2025-10-03","2025-10-05","2025-10-07","2025-10-09","2025-10-11","2025-10-13","2025-10-15","2025-10-17","2025-10-19","2025-10-21","2025-10-23","2025-10-25","2025-10-27","2025-10-29","2025-10-31","2025-11-02","2025-11-04","2025-11-06","2025-11-08","2025-11-10","2025-11-12","2025-11-14","2025-11-16","2025-11-18","2025-11-20","2025-11-22","2025-11-24","2025-11-26","2025-11-28","2025-11-30","2025-12-02","2025-12-04","2025-12-06","2025-12-08","2025-12-10","2025-12-12","2025-12-14","2025-12-16","2025-12-18","2025-12-20","2025-12-22","2025-12-24","2025-12-26","2025-12-28","2025-12-30","2026-01-01","2026-01-03","2026-01-05","2026-01-07","2026-01-09","2026-01-11","2026-01-13","2026-01-15","2026-01-17","2026-01-19","2026-01-21","2026-01-23","2026-01-25","2026-01-27","2026-01-29","2026-01-31","2026-02-02","2026-02-04","2026-02-06","2026-02-08","2026-02-10","2026-02-12","2026-02-14","2026-02-16","2026-02-18","2026-02-20","2026-02-22","2026-02-24","2026-02-26","2026-02-28","2026-03-02","2026-03-04","2026-03-06","2026-03-08","2026-03-10","2026-03-12","2026-03-14","2026-03-16","2026-03-18","2026-03-20","2026-03-22","2026-03-24","2026-03-26","2026-03-28","2026-03-30","2026-04-01","2026-04-03","2026-04-05","2026-04-07","2026-04-09","2026-04-11","2026-04-13","2026-04-15","2026-04-17","2026-04-19","2026-04-21","2026-04-23","2026-04-25","2026-04-27","2026-04-29","2026-05-01","2026-05-03","2026-05-05","2026-05-07","2026-05-09","2026-05-11","2026-05-13","2026-05-15","2026-05-17","2026-05-19","2026-05-21","2026-05-23","2026-05-25","2026-05-27","2026-05-29","2026-05-31","2026-06-02","2026-06-04","2026-06-06","2026-06-08","2026-06-10","2026-06-12","2026-06-14","2026-06-16","2026-06-18","2026-06-20","2026-06-22","2026-06-24","2026-06-26","2026-06-28","2026-06-30","2026-07-02","2026-07-04","2026-07-06","2026-07-08","2026-07-10","2026-07-12","2026-07-14","2026-07-16","2026-07-18","2026-07-20"],"series":[{"name":"Frozen parameters","token":"--series-1","values":[10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10014.008956856545,10011.329132091665,10017.647825393451,10001.851675702044,10001.851675702044,9936.892727377124,10024.936476099301,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10060.843779434943,9998.665153959224,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10120.012003548856,10071.166967639652,10178.59019369919,10236.357594113431,10258.080227141014,10362.23841687084,10366.626797674244,10299.621012501948,10327.176709247544,10297.477895874174,10381.057659572965,10407.690082642079,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10392.410205739223,10430.858329413708,10427.822821570833,10427.822821570833,10427.822821570833,10427.822821570833,10427.822821570833,10529.743718205073,10469.778370993768,10531.369250519025,10565.739592529002,10602.121615319747,10676.33193465791,10606.47017026183,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10548.476014564869,10568.854088722484,10479.64838589862,10479.64838589862,10479.64838589862,10479.64838589862,10479.64838589862,10479.64838589862,10518.871729021732,10505.803930012755,10409.539834798548,10560.671809513515,10384.143759407349,10584.16204049539,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,10998.197870436376,11003.233936882421,10973.233744316247,11053.552401050738,11056.313023721677,11074.57736429462,11074.57736429462,11074.57736429462,11074.57736429462,10849.813241615047,10858.011605101512,10845.679104729117,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10853.234915426165,10781.38312763015,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10631.899690289636,10688.628813953763,10615.600363076268,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10566.082302415882,10605.7336136756,10590.583454101732,10613.994958967422,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10492.63675122016,10502.904660071104,10538.722697062325,10525.060699841539,10525.060699841539,10525.060699841539,10525.060699841539,10525.060699841539,10525.060699841539,10525.060699841539,10591.049820366392,10630.035375254654,10615.345049957376,10652.203506531701,10789.255696207942,10748.741539039178,10793.75892391056,11120.437092331345,11142.27689640336,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11045.532966260253,11011.789637876856,10942.193910714115,11088.304938130905,11106.838470149785,11100.296248038352,11100.296248038352,11100.296248038352,11100.296248038352,11119.931192030415,11039.698876394576,11010.017893547983,10964.262182077686,10905.517880443158,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,10976.453279621408,11116.598859090609,11037.698194378454,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11154.963249689425,11159.930648095973,11013.312545790774,10927.132893255322,10927.132893255322,10927.132893255322,10927.132893255322,10927.132893255322,10927.132893255322,10927.132893255322,11116.825325534604,11304.556267262213,11104.751202151187,11061.492976238354,11108.467501652605,11054.4221148843,11070.124662586306,11183.43077165531,11144.724457425733,11097.675324352716,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11204.096731280246,11167.36880431832,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10976.404839772527,10980.994577136653,11019.795072176375,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10948.635350044511,10841.892205945396,10841.892205945396,10841.892205945396,10841.892205945396,10841.892205945396,10841.892205945396,10841.892205945396,10841.892205945396,10827.601098661542,10765.10840459803,10765.10840459803,10765.10840459803,10765.10840459803,10974.927182929727,11088.565991489679,10970.7527584911,11049.292917838737,11029.89286592738,11025.57510765299,11052.611117697556,11060.289917139804,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11050.99883145569,11146.025432156777,11178.19343768797,11197.633942631075,11141.810419953383,10990.084780076117,11022.993847200622,11060.989961183628,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11031.39812901974,11057.32247160244,11266.886947125076,11240.478702472621,11207.902675390922,11034.88705823848,11033.171164939049,11159.347259660588,11143.035532735184,11127.890942743865,11127.890942743865,11127.890942743865,11127.890942743865,11127.890942743865,11080.09349382482,11062.927817670341,11062.927817670341,10984.906985940148,10998.454106617366,10996.782385203911,11008.86179607923,11174.06632242186,11254.975221245475,11203.006168611286,11157.974672001774,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11210.050099756645,11269.106036099764,11429.170184099945,11405.238722442797,11420.580345410377,11442.331435789365,11473.220605301844,11563.248539764938,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11591.570129779227,11613.020389081486,11517.199263168008,11577.119494801316,11527.243483969587,11640.379945035636,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11578.409688139076,11600.295043309574,11610.969303546864,11820.292212153743,11748.059947458916,11716.90442814126,11692.076167999696,11692.076167999696,11692.076167999696,11726.82182166935,11623.993159544176,11623.993159544176,11623.993159544176,11623.993159544176,11623.993159544176,11628.423307937877,11601.645959615273,11538.165170732913,11538.165170732913,11538.165170732913,11549.732514392621,11472.348698996593,11612.084543707591,11522.679981754729,11480.794598861412,11582.26749838292,11524.911944170257,11546.567577200476,11602.69338836122,11602.69338836122,11602.69338836122,11602.69338836122,11602.69338836122,11602.69338836122,11602.69338836122,11657.584757730832,11821.318168484346,11734.054367243314,11658.556664017597,11582.96297303385,11495.007510176923,11528.517155365429,11596.790509858138,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11520.38223263823,11598.510933006433,11594.532932977194,11594.532932977194,11594.532932977194,11594.532932977194,11594.532932977194,11579.958699566258,11604.885708891377,11553.223649127107,11510.099769191345,11587.379699213345,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11618.088034020748,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11776.055233830719,11742.60746547652,11719.49404580482,11749.885360978955,11740.672381722083,11740.672381722083,11757.088184160157,11757.088184160157,11757.088184160157,11757.088184160157,11757.088184160157,11649.349833283537,11644.094996585696,11581.716759820532,11658.423899757076,11671.15005061243,11671.15005061243,11671.15005061243,11671.15005061243,11640.501018577963,11611.467656693183,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11536.358499555401,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11350.227986768024,11380.983034068993,11274.86992523276,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11354.940250084166,11340.916030699613,11387.31993852281,11533.793104530992,11555.546807586406,11558.15354506959,11468.69374034545,11457.975645447801,11483.762221637344,11461.930890240961,11518.275249748931,11512.85659023116,11461.589500659105]},{"name":"Re-optimised each fold","token":"--series-2","values":[10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10000,10014.008956856545,10011.329132091665,10017.647825393451,10001.851675702044,10001.851675702044,9936.892727377124,10024.936476099301,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,10034.75149601658,9986.317976669865,10092.836168350852,10152.414848399105,10289.00659679162,10410.695196769964,10415.822166790498,10468.544483823955,10497.998340036756,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10464.043983731633,10502.757126232455,10499.700694956939,10499.700694956939,10499.700694956939,10499.700694956939,10499.700694956939,10602.324121489222,10541.945439518768,10603.960858424489,10638.568111545588,10675.20091174907,10749.922754923859,10679.579440817766,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10621.185537575066,10578.076779677982,10545.786369619296,10545.786369619296,10545.786369619296,10545.786369619296,10503.844146318317,10515.038870455248,10531.76701253895,10531.76701253895,10531.76701253895,10531.76701253895,10531.76701253895,10531.76701253895,10531.76701253895,10531.76701253895,10552.112807409783,10518.203154235993,10518.203154235993,10518.203154235993,10451.456858632482,10302.246844837824,10302.246844837824,10302.246844837824,10287.444837706982,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10264.064093029589,10268.764000176914,10240.766331565208,10512.411302464545,10513.582010360133,10513.582010360133,10299.593362161266,10299.593362161266,10372.525521656662,10155.87508622256,10146.282719990671,10134.64521484302,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10137.554487880741,10211.732318459113,10145.625250011557,10022.45590255714,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,9960.686399662729,10078.278934909658,10051.653057148123,10108.041660981517,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10035.398574160638,10073.05838988897,10058.669150298136,10080.9048073585,9967.876067413159,9883.96939650995,9901.681480720013,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9925.2473817714,9934.960053414898,9968.841229929081,9921.914963383875,9905.45926641321,9849.373757630377,9847.88878628328,9842.597347517101,9824.715972097974,9824.715972097974,9824.715972097974,9859.841872099116,9846.857657785447,9879.435431915528,10000.570598557739,9964.76169107804,10004.550828567006,10293.289114788522,10330.450171113942,10240.94477258503,10231.319921823946,10191.480458392223,10139.312327830323,10118.422487459313,10118.422487459313,10118.422487459313,10118.422487459313,10195.200335009185,10160.903851247669,10140.340150011743,10140.340150011743,10140.340150011743,10140.340150011743,10140.340150011743,10140.340150011743,10140.340150011743,10140.340150011743,10068.499649350011,10152.8830379023,10124.803269991864,10137.7399673698,10137.7399673698,10137.7399673698,10137.7399673698,10137.7399673698,10137.7399673698,10137.7399673698,10155.672277644904,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10115.088939158313,10244.2367580984,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10168.876370944727,10206.979368847053,10071.897105447995,9960.741436150607,9960.741436150607,9960.741436150607,9960.741436150607,9960.741436150607,9960.741436150607,9960.741436150607,10133.657542213039,10304.785631198578,10191.990682276171,10201.351125202593,10245.556179818335,10194.697139673632,10209.473914375498,10316.099850359373,10279.675539109736,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10233.859183360026,10222.50699246044,10259.28768238686,10232.654473798419,10396.401700791861,10387.28661801168,10433.261115552794,10538.606666056185,10586.592324214274,10720.835011985997,10664.717685131,10762.727611389437,10702.597274291753,10665.712646304635,10665.712646304635,10665.712646304635,10665.712646304635,10665.712646304635,10665.712646304635,10628.364447607295,10672.488647165812,10670.356451072243,10891.34951565967,10899.848012441971,10899.848012441971,10909.977810313903,10944.034338660695,10981.593988258863,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10918.927802600727,10916.944284518931,10952.29714793963,11024.603269839992,11020.423166451832,11020.423166451832,11020.423166451832,10984.905874227969,11007.913749979152,11007.913749979152,11007.913749979152,11007.913749979152,10971.213572544728,10971.213572544728,10971.213572544728,10971.213572544728,10971.213572544728,10950.840520774482,10950.840520774482,10950.840520774482,11164.279335639805,11279.878772518614,11160.032889196787,11239.92811432288,11304.943703725665,11269.09986813919,11294.924217324335,11294.924217324335,11294.924217324335,11294.924217324335,11294.924217324335,11277.027588146337,11157.789087500527,11157.789087500527,11200.46255687872,11204.57180490698,11216.948035642947,11302.171228178628,11296.037372210287,11351.539651570163,11351.539651570163,11351.539651570163,11351.539651570163,11351.539651570163,11351.539651570163,11325.51350159886,11325.51350159886,11409.84053205031,11429.416620056187,11373.203769827502,11217.604884201392,11177.374505498317,11179.9870849155,11179.9870849155,11179.9870849155,11179.9870849155,11179.9870849155,11179.9870849155,11175.483223283969,11017.8096175688,11009.978301590638,11124.545170989226,11043.41972260878,11112.782575871095,11112.782575871095,11112.782575871095,11112.782575871095,11112.782575871095,11112.782575871095,11138.898176013028,11350.008719288875,11387.445548582937,11349.598856453185,11349.598856453185,11347.834026371444,11174.446075278636,11177.78997465181,11044.735867590436,10943.63899399475,10934.362017680765,10934.362017680765,10874.073152206198,10825.030838608842,10841.842485549632,10716.535790123806,10614.514608077829,10625.529051259042,10625.529051259042,10625.529051259042,10625.529051259042,10625.529051259042,10574.095323579155,10533.742567415013,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10580.407395292217,10599.986492827029,10512.524092316193,10567.217326692782,10521.692129679483,10624.959403736273,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10568.394973118537,10493.359101523436,10540.144530198353,10540.144530198353,10540.144530198353,10540.144530198353,10540.144530198353,10540.144530198353,10514.984837914702,10534.860121653011,10544.55399910028,10734.651540085055,10669.053484002072,10640.759458996366,10618.211562871413,10618.211562871413,10618.211562871413,10649.765984537291,10556.381672505484,10556.381672505484,10556.381672505484,10556.381672505484,10556.381672505484,10560.404931696008,10536.08696237245,10478.436598412653,10478.436598412653,10478.436598412653,10488.941533587073,10418.66507356314,10545.566809468592,10464.373654389807,10426.33525551499,10518.488325640064,10464.162840692392,10440.463076732081,10363.671224315469,10312.884537865653,10312.884537865653,10312.884537865653,10312.884537865653,10312.884537865653,10312.884537865653,10361.673929732373,10507.205980229004,10429.642825157029,10362.537794438744,10295.347446403823,10217.169518007653,10246.95407665854,10307.637850531455,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10239.723469419172,10309.167023516622,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10305.631236297226,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10200.062358971776,10142.23435653847,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10138.933750199296,10086.692511533602,10097.740503126392,10097.740503126392,10097.740503126392,10097.740503126392,9892.37811782591,9892.37811782591,9892.37811782591,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,10026.881425612744,9998.401871077756,9978.721637435274,10004.59873359087,9996.754217855254,9996.754217855254,10031.733850465906,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9989.155638876611,9962.923609484003,9938.074407020727,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9873.789648680671,9718.022086298977,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9668.987729513652,9695.187218662273,9604.791999423132,9674.946855051734,9603.79699269892,9517.407481011389,9469.066767987386,9469.066767987386,9469.066767987386,9469.066767987386,9469.066767987386,9538.632277189728,9528.15222068375,9570.722332947562,9705.094186808688,9725.050643595709,9727.442017781783,9647.748135014399,9650.466974923807,9650.466974923807,9650.466974923807,9650.466974923807,9650.466974923807,9650.466974923807]}],"l":52,"w":690,"t":16,"h":234,"lo":9280.886655947628,"hi":12009.498280524103}</script>
+</figure>
+
+    <div class="tiles">
+      <div class="tile t-good">
+    <div class="tv">0.55</div>
+    <div class="tl">Frozen — OOS Sharpe</div>
+    <div class="tn">12/19 folds positive</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">-0.10</div>
+    <div class="tl">Re-optimised — OOS Sharpe</div>
+    <div class="tn">in-sample was 1.52</div>
+  </div>
+      <div class="tile">
+    <div class="tv">0.66</div>
+    <div class="tl">Sharpe lost to optimising</div>
+    <div class="tn">the cost of choosing</div>
+  </div>
+    </div>
+
+    <p><b>Optimising the parameters made the strategy worse than not optimising them at all.</b>
+      The adaptive arm reached a mean in-sample Sharpe of <span class="mono">1.52</span>
+      and delivered <span class="mono">-0.10</span> out of sample &mdash; an efficiency of
+      <span class="mono">-7%</span>. With ~20 trades in a 365-bar training window,
+      the selector is ranking configurations on noise, and it picks a different corner of the grid
+      every quarter. The frozen arm never chooses, so it never mis-chooses.</p>
+    <p class="aside">This generalises past this strategy: where in-sample trade counts are thin,
+      walk-forward <em>optimisation</em> can be strictly worse than walk-forward <em>validation</em>.
+      Everything below is graded on the frozen arm.</p>
+
+    <details class="fold">
+      <summary>All 19 out-of-sample windows</summary>
+      <div class="tablewrap"><table class="kv wide">
+        <thead><tr><th>Test window</th><th>Return</th><th>Sharpe</th><th>Trades</th></tr></thead>
+        <tbody><tr>
+      <td class="mono">2021-11-15 → 2022-02-12</td>
+      <td class="mono pos">0.3%</td>
+      <td class="mono">0.56</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2022-02-13 → 2022-05-13</td>
+      <td class="mono pos">3.6%</td>
+      <td class="mono">2.49</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2022-05-14 → 2022-08-11</td>
+      <td class="mono pos">1.5%</td>
+      <td class="mono">1.69</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2022-08-12 → 2022-11-09</td>
+      <td class="mono pos">4.3%</td>
+      <td class="mono">1.73</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2022-11-10 → 2023-02-07</td>
+      <td class="mono neg">-1.3%</td>
+      <td class="mono">-1.08</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2023-02-08 → 2023-05-08</td>
+      <td class="mono neg">-3.3%</td>
+      <td class="mono">-2.80</td>
+      <td class="mono">3</td>
+    </tr><tr>
+      <td class="mono">2023-05-09 → 2023-08-06</td>
+      <td class="mono pos">5.3%</td>
+      <td class="mono">3.37</td>
+      <td class="mono">3</td>
+    </tr><tr>
+      <td class="mono">2023-08-07 → 2023-11-04</td>
+      <td class="mono pos">1.0%</td>
+      <td class="mono">0.81</td>
+      <td class="mono">3</td>
+    </tr><tr>
+      <td class="mono">2023-11-05 → 2024-02-02</td>
+      <td class="mono pos">0.4%</td>
+      <td class="mono">0.30</td>
+      <td class="mono">3</td>
+    </tr><tr>
+      <td class="mono">2024-02-03 → 2024-05-02</td>
+      <td class="mono neg">-2.3%</td>
+      <td class="mono">-2.20</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2024-05-03 → 2024-07-31</td>
+      <td class="mono neg">-1.7%</td>
+      <td class="mono">-2.58</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2024-08-01 → 2024-10-29</td>
+      <td class="mono pos">2.5%</td>
+      <td class="mono">1.63</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2024-10-30 → 2025-01-27</td>
+      <td class="mono pos">1.6%</td>
+      <td class="mono">1.00</td>
+      <td class="mono">5</td>
+    </tr><tr>
+      <td class="mono">2025-01-28 → 2025-04-27</td>
+      <td class="mono pos">3.4%</td>
+      <td class="mono">3.63</td>
+      <td class="mono">1</td>
+    </tr><tr>
+      <td class="mono">2025-04-28 → 2025-07-26</td>
+      <td class="mono pos">0.9%</td>
+      <td class="mono">0.61</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2025-07-27 → 2025-10-24</td>
+      <td class="mono neg">-1.5%</td>
+      <td class="mono">-0.79</td>
+      <td class="mono">4</td>
+    </tr><tr>
+      <td class="mono">2025-10-25 → 2026-01-22</td>
+      <td class="mono pos">0.8%</td>
+      <td class="mono">1.23</td>
+      <td class="mono">2</td>
+    </tr><tr>
+      <td class="mono">2026-01-23 → 2026-04-22</td>
+      <td class="mono neg">-0.7%</td>
+      <td class="mono">-0.62</td>
+      <td class="mono">6</td>
+    </tr><tr>
+      <td class="mono">2026-04-23 → 2026-07-21</td>
+      <td class="mono neg">-0.8%</td>
+      <td class="mono">-0.65</td>
+      <td class="mono">4</td>
+    </tr></tbody>
+      </table></div>
+    </details>
+  </section>
+
+  <section class="phase" id="stress">
+    <div class="phead"><span class="pnum">06</span><h2>Stress and the luck test</h2></div>
+
+    <h3>Could a coin flip have done this?</h3>
+    <p>400 runs replace the entry decision with a random one at the same trade frequency,
+      keeping the market, the costs, the sizing and every exit rule identical. That distribution is
+      what luck looks like with this risk plumbing attached.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 230" class="chart">
+      <g tabindex="0" role="img" aria-label="0 of 400 random runs near Sharpe -1.37">
+        <rect class="histbar" x="46.0" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 400 random-signal runs near Sharpe -1.37</title></g><g tabindex="0" role="img" aria-label="1 of 400 random runs near Sharpe -1.26">
+        <rect class="histbar" x="72.8" y="191.7" width="24.8"
+              height="4.3" rx="2"/>
+        <title>1 of 400 random-signal runs near Sharpe -1.26</title></g><g tabindex="0" role="img" aria-label="3 of 400 random runs near Sharpe -1.16">
+        <rect class="histbar" x="99.5" y="182.9" width="24.8"
+              height="13.1" rx="2"/>
+        <title>3 of 400 random-signal runs near Sharpe -1.16</title></g><g tabindex="0" role="img" aria-label="3 of 400 random runs near Sharpe -1.05">
+        <rect class="histbar" x="126.3" y="182.9" width="24.8"
+              height="13.1" rx="2"/>
+        <title>3 of 400 random-signal runs near Sharpe -1.05</title></g><g tabindex="0" role="img" aria-label="3 of 400 random runs near Sharpe -0.95">
+        <rect class="histbar" x="153.1" y="182.9" width="24.8"
+              height="13.1" rx="2"/>
+        <title>3 of 400 random-signal runs near Sharpe -0.95</title></g><g tabindex="0" role="img" aria-label="9 of 400 random runs near Sharpe -0.84">
+        <rect class="histbar" x="179.8" y="156.8" width="24.8"
+              height="39.2" rx="2"/>
+        <title>9 of 400 random-signal runs near Sharpe -0.84</title></g><g tabindex="0" role="img" aria-label="8 of 400 random runs near Sharpe -0.74">
+        <rect class="histbar" x="206.6" y="161.2" width="24.8"
+              height="34.8" rx="2"/>
+        <title>8 of 400 random-signal runs near Sharpe -0.74</title></g><g tabindex="0" role="img" aria-label="23 of 400 random runs near Sharpe -0.64">
+        <rect class="histbar" x="233.4" y="96.0" width="24.8"
+              height="100.0" rx="2"/>
+        <title>23 of 400 random-signal runs near Sharpe -0.64</title></g><g tabindex="0" role="img" aria-label="30 of 400 random runs near Sharpe -0.53">
+        <rect class="histbar" x="260.2" y="65.5" width="24.8"
+              height="130.5" rx="2"/>
+        <title>30 of 400 random-signal runs near Sharpe -0.53</title></g><g tabindex="0" role="img" aria-label="22 of 400 random runs near Sharpe -0.43">
+        <rect class="histbar" x="286.9" y="100.3" width="24.8"
+              height="95.7" rx="2"/>
+        <title>22 of 400 random-signal runs near Sharpe -0.43</title></g><g tabindex="0" role="img" aria-label="40 of 400 random runs near Sharpe -0.32">
+        <rect class="histbar" x="313.7" y="22.0" width="24.8"
+              height="174.0" rx="2"/>
+        <title>40 of 400 random-signal runs near Sharpe -0.32</title></g><g tabindex="0" role="img" aria-label="32 of 400 random runs near Sharpe -0.22">
+        <rect class="histbar" x="340.5" y="56.8" width="24.8"
+              height="139.2" rx="2"/>
+        <title>32 of 400 random-signal runs near Sharpe -0.22</title></g><g tabindex="0" role="img" aria-label="37 of 400 random runs near Sharpe -0.11">
+        <rect class="histbar" x="367.2" y="35.0" width="24.8"
+              height="161.0" rx="2"/>
+        <title>37 of 400 random-signal runs near Sharpe -0.11</title></g><g tabindex="0" role="img" aria-label="39 of 400 random runs near Sharpe -0.01">
+        <rect class="histbar" x="394.0" y="26.3" width="24.8"
+              height="169.7" rx="2"/>
+        <title>39 of 400 random-signal runs near Sharpe -0.01</title></g><g tabindex="0" role="img" aria-label="35 of 400 random runs near Sharpe 0.09">
+        <rect class="histbar" x="420.8" y="43.8" width="24.8"
+              height="152.3" rx="2"/>
+        <title>35 of 400 random-signal runs near Sharpe 0.09</title></g><g tabindex="0" role="img" aria-label="26 of 400 random runs near Sharpe 0.20">
+        <rect class="histbar" x="447.5" y="82.9" width="24.8"
+              height="113.1" rx="2"/>
+        <title>26 of 400 random-signal runs near Sharpe 0.20</title></g><g tabindex="0" role="img" aria-label="28 of 400 random runs near Sharpe 0.30">
+        <rect class="histbar" x="474.3" y="74.2" width="24.8"
+              height="121.8" rx="2"/>
+        <title>28 of 400 random-signal runs near Sharpe 0.30</title></g><g tabindex="0" role="img" aria-label="19 of 400 random runs near Sharpe 0.41">
+        <rect class="histbar" x="501.1" y="113.4" width="24.8"
+              height="82.6" rx="2"/>
+        <title>19 of 400 random-signal runs near Sharpe 0.41</title></g><g tabindex="0" role="img" aria-label="20 of 400 random runs near Sharpe 0.51">
+        <rect class="histbar" x="527.8" y="109.0" width="24.8"
+              height="87.0" rx="2"/>
+        <title>20 of 400 random-signal runs near Sharpe 0.51</title></g><g tabindex="0" role="img" aria-label="9 of 400 random runs near Sharpe 0.62">
+        <rect class="histbar" x="554.6" y="156.8" width="24.8"
+              height="39.2" rx="2"/>
+        <title>9 of 400 random-signal runs near Sharpe 0.62</title></g><g tabindex="0" role="img" aria-label="8 of 400 random runs near Sharpe 0.72">
+        <rect class="histbar" x="581.4" y="161.2" width="24.8"
+              height="34.8" rx="2"/>
+        <title>8 of 400 random-signal runs near Sharpe 0.72</title></g><g tabindex="0" role="img" aria-label="4 of 400 random runs near Sharpe 0.82">
+        <rect class="histbar" x="608.2" y="178.6" width="24.8"
+              height="17.4" rx="2"/>
+        <title>4 of 400 random-signal runs near Sharpe 0.82</title></g><g tabindex="0" role="img" aria-label="0 of 400 random runs near Sharpe 0.93">
+        <rect class="histbar" x="634.9" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 400 random-signal runs near Sharpe 0.93</title></g><g tabindex="0" role="img" aria-label="0 of 400 random runs near Sharpe 1.03">
+        <rect class="histbar" x="661.7" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 400 random-signal runs near Sharpe 1.03</title></g><g tabindex="0" role="img" aria-label="1 of 400 random runs near Sharpe 1.14">
+        <rect class="histbar" x="688.5" y="191.7" width="24.8"
+              height="4.3" rx="2"/>
+        <title>1 of 400 random-signal runs near Sharpe 1.14</title></g><g tabindex="0" role="img" aria-label="0 of 400 random runs near Sharpe 1.24">
+        <rect class="histbar" x="715.2" y="196.0" width="24.8"
+              height="0.0" rx="2"/>
+        <title>0 of 400 random-signal runs near Sharpe 1.24</title></g>
+      <line class="marker" x1="552.5" y1="16" x2="552.5" y2="196"/>
+      <text class="markerlabel" x="552.5" y="12" text-anchor="end">observed 0.55</text>
+      <text class="axis" x="153.3" y="220" text-anchor="middle">-1.0</text><text class="axis" x="410.0" y="220" text-anchor="middle">0.0</text><text class="axis" x="666.7" y="220" text-anchor="middle">1.0</text>
+      <text class="axistitle" x="394" y="208" text-anchor="middle" opacity="0">.</text>
+    </svg></div></figure>
+    <div class="tiles">
+      <div class="tile t-bad">
+    <div class="tv">0.060</div>
+    <div class="tl">Permutation p-value</div>
+    <div class="tn">needed below 0.05</div>
+  </div>
+      <div class="tile">
+    <div class="tv">1.56σ</div>
+    <div class="tl">Above the null mean</div>
+    <div class="tn">null -0.10 ± 0.42</div>
+  </div>
+      <div class="tile t-bad">
+    <div class="tv">36%</div>
+    <div class="tl">Deflated Sharpe</div>
+    <div class="tn">after 192 configs tested</div>
+  </div>
+    </div>
+    <p>The strategy beats a random trader, but not by enough to rule out chance:
+      <span class="mono">6.0%</span> of random configurations did as well or better.
+      The Probabilistic Sharpe Ratio is a healthy <span class="mono">89%</span> &mdash;
+      but that measures one result in isolation. Deflate it for the 192 configurations
+      actually searched and it falls to <span class="mono">36%</span>. Under the
+      null, the best of 192 tries would be expected to reach Sharpe
+      <span class="mono">0.72</span> on its own.</p>
+
+    <h3>Path risk</h3>
+    <p>5,000 bootstrap resamples of the out-of-sample trade sequence. The
+      realised order of trades is an accident of history; this asks what the other orderings look like.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 240" class="chart" role="img"
+         aria-label="Monte Carlo equity fan, 5th to 95th percentile band with median path">
+      <line class="grid" x1="52" y1="176.6" x2="742" y2="176.6"/>
+      <text class="axis" x="44" y="180.1" text-anchor="end">1.00x</text><line class="grid" x1="52" y1="104.0" x2="742" y2="104.0"/>
+      <text class="axis" x="44" y="107.5" text-anchor="end">1.20x</text><line class="grid" x1="52" y1="31.4" x2="742" y2="31.4"/>
+      <text class="axis" x="44" y="34.9" text-anchor="end">1.40x</text>
+      <path class="fan" d="M52.0 176.6 L63.5 168.6 L75.0 162.6 L86.5 151.6 L98.0 148.7 L109.5 148.4 L121.0 146.5 L132.5 146.4 L144.0 144.7 L155.5 143.3 L167.0 144.0 L178.5 140.7 L190.0 139.1 L201.5 132.0 L213.0 127.3 L224.5 131.6 L236.0 126.6 L247.5 121.8 L259.0 117.6 L270.5 115.6 L282.0 117.4 L293.5 113.9 L305.0 111.5 L316.5 113.3 L328.0 114.0 L339.5 111.4 L351.0 111.0 L362.5 111.4 L374.0 110.4 L385.5 92.8 L397.0 93.5 L408.5 90.2 L420.0 92.8 L431.5 90.8 L443.0 89.2 L454.5 85.4 L466.0 80.8 L477.5 79.9 L489.0 84.2 L500.5 78.7 L512.0 81.9 L523.5 78.5 L535.0 72.7 L546.5 69.1 L558.0 65.4 L569.5 59.5 L581.0 58.9 L592.5 59.7 L604.0 54.6 L615.5 51.6 L627.0 51.9 L638.5 47.7 L650.0 48.9 L661.5 50.8 L673.0 45.3 L684.5 45.1 L696.0 27.7 L707.5 22.5 L719.0 20.5 L730.5 17.5 L742.0 14.0 L742.0 184.4 L730.5 185.6 L719.0 188.7 L707.5 187.3 L696.0 191.1 L684.5 187.8 L673.0 189.9 L661.5 187.4 L650.0 188.7 L638.5 191.7 L627.0 188.4 L615.5 194.8 L604.0 192.6 L592.5 198.3 L581.0 194.2 L569.5 197.1 L558.0 197.8 L546.5 198.2 L535.0 197.3 L523.5 198.3 L512.0 198.2 L500.5 195.9 L489.0 198.8 L477.5 199.5 L466.0 201.3 L454.5 200.7 L443.0 209.8 L431.5 212.0 L420.0 209.6 L408.5 207.3 L397.0 202.6 L385.5 204.1 L374.0 202.8 L362.5 202.1 L351.0 203.7 L339.5 200.6 L328.0 201.0 L316.5 200.6 L305.0 205.4 L293.5 203.0 L282.0 200.7 L270.5 201.3 L259.0 200.7 L247.5 200.5 L236.0 199.6 L224.5 197.9 L213.0 199.6 L201.5 200.1 L190.0 199.6 L178.5 198.0 L167.0 198.9 L155.5 197.1 L144.0 196.3 L132.5 196.4 L121.0 193.0 L109.5 191.7 L98.0 191.1 L86.5 187.8 L75.0 187.9 L63.5 184.0 L52.0 176.6 Z"/>
+      <path class="ln" style="stroke:var(--series-1)" d="M52.0 176.6 L63.5 175.9 L75.0 176.3 L86.5 176.6 L98.0 175.5 L109.5 174.0 L121.0 174.0 L132.5 172.9 L144.0 172.7 L155.5 171.0 L167.0 171.6 L178.5 172.1 L190.0 172.9 L201.5 171.2 L213.0 171.1 L224.5 169.4 L236.0 166.7 L247.5 166.7 L259.0 166.0 L270.5 163.2 L282.0 164.0 L293.5 162.9 L305.0 159.7 L316.5 160.0 L328.0 159.6 L339.5 159.3 L351.0 158.1 L362.5 155.2 L374.0 151.8 L385.5 150.5 L397.0 150.0 L408.5 151.4 L420.0 147.5 L431.5 149.7 L443.0 149.0 L454.5 146.8 L466.0 145.0 L477.5 142.4 L489.0 144.1 L500.5 144.8 L512.0 144.6 L523.5 141.3 L535.0 139.0 L546.5 139.0 L558.0 138.6 L569.5 141.3 L581.0 136.8 L592.5 137.5 L604.0 138.3 L615.5 139.2 L627.0 136.8 L638.5 133.9 L650.0 135.3 L661.5 134.7 L673.0 131.2 L684.5 131.9 L696.0 130.1 L707.5 128.8 L719.0 126.9 L730.5 125.3 L742.0 123.1"/>
+      <line class="baseline" x1="52" y1="176.6" x2="742" y2="176.6"/>
+      <text class="axis" x="52" y="232" text-anchor="start">trade 0</text>
+      <text class="axis" x="742" y="232" text-anchor="end">trade 60</text>
+    </svg></div></figure>
+    <div class="tiles">
+      <div class="tile">
+    <div class="tv">13.9%</div>
+    <div class="tl">Median outcome</div>
+    <div class="tn">5th pct -5.2%, 95th 40.9%</div>
+  </div>
+      <div class="tile">
+    <div class="tv">-6.6%</div>
+    <div class="tl">Median max drawdown</div>
+    <div class="tn">worst path -24.7%</div>
+  </div>
+      <div class="tile t-good">
+    <div class="tv">12.3%</div>
+    <div class="tl">Probability of loss</div>
+    <div class="tn">P(drawdown &gt; 25%) = 0.0%</div>
+  </div>
+    </div>
+    <p class="aside">Risk control is the one thing that holds up everywhere. Volatility-targeted
+      sizing and the ATR stop keep the tail tight: not one of 5,000 resampled
+      paths drew down 25%, against buy &amp; hold's realised <span class="mono">-96.3%</span>.</p>
+  </section>
+
+  <section class="phase" id="cross">
+    <div class="phead"><span class="pnum">07</span><h2>The finding that settles it</h2></div>
+    <p>The thesis is not about SOL. It claims that <em>any</em> high-beta altcoin carries an
+      idiosyncratic component BTC does not explain, and that participation sorts informed flow from
+      noise inside it. So the frozen configuration was run unchanged on two other alts against the
+      same BTC factor &mdash; no refitting, no per-asset tuning.</p>
+    <figure class="fig"><div class="chart-wrap">
+    <svg viewBox="0 0 760 144" class="chart" role="list">
+      <line class="zeroline" x1="446.8" y1="0" x2="446.8" y2="120"/>
+      <g class="barrow" tabindex="0" role="listitem"
+          aria-label="SOL/USD · OOS: 0.55, 12/19 folds positive, beta 1.26">
+        <text class="barlabel" x="190" y="25" text-anchor="end">SOL/USD · OOS</text>
+        <rect class="bar" x="446.8" y="6" width="231.4" height="30"
+              rx="3" style="fill:var(--series-1)"/>
+        <text class="barval" x="686.2" y="25" text-anchor="start">0.55</text>
+        <title>12/19 folds positive, beta 1.26</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="ETH/USD · OOS: -0.06, 15/38 folds positive, beta 0.94">
+        <text class="barlabel" x="190" y="63" text-anchor="end">ETH/USD · OOS</text>
+        <rect class="bar" x="422.9" y="44" width="23.9" height="30"
+              rx="3" style="fill:var(--fail)"/>
+        <text class="barval" x="414.9" y="63" text-anchor="end">-0.06</text>
+        <title>15/38 folds positive, beta 0.94</title>
+      </g><g class="barrow" tabindex="0" role="listitem"
+          aria-label="AVAX/USD · OOS: -0.38, 5/17 folds positive, beta 1.28">
+        <text class="barlabel" x="190" y="101" text-anchor="end">AVAX/USD · OOS</text>
+        <rect class="bar" x="286.2" y="82" width="160.5" height="30"
+              rx="3" style="fill:var(--fail)"/>
+        <text class="barval" x="278.2" y="101" text-anchor="end">-0.38</text>
+        <title>5/17 folds positive, beta 1.28</title>
+      </g>
+    </svg></div></figure>
+    <div class="tablewrap">
+      <table class="kv wide">
+        <thead><tr><th>Asset</th><th>Beta</th><th>R²</th><th>IS Sharpe</th><th>OOS Sharpe</th><th>Folds +</th></tr></thead>
+        <tbody><tr>
+      <td class="mono strong">SOL/USD</td>
+      <td class="mono">1.26</td>
+      <td class="mono">48%</td>
+      <td class="mono">0.73</td>
+      <td class="mono pos">0.55</td>
+      <td class="mono">12/19</td>
+    </tr><tr>
+      <td class="mono strong">ETH/USD</td>
+      <td class="mono">0.94</td>
+      <td class="mono">59%</td>
+      <td class="mono">0.02</td>
+      <td class="mono neg">-0.06</td>
+      <td class="mono">15/38</td>
+    </tr><tr>
+      <td class="mono strong">AVAX/USD</td>
+      <td class="mono">1.28</td>
+      <td class="mono">50%</td>
+      <td class="mono">-0.09</td>
+      <td class="mono neg">-0.38</td>
+      <td class="mono">5/17</td>
+    </tr></tbody>
+      </table>
+    </div>
+    <p>ETH and AVAX have the same factor structure &mdash; R² of 59% and
+      50%, betas of 0.94 and
+      1.28. The decomposition applies just as cleanly. The trading rule
+      built on top of it does not transfer.</p>
+    <p><b>That is decisive.</b> A mechanism that works on one asset and fails on two others with
+      identical structure is not a mechanism. It is a property of one asset's price history, and
+      there is no reason to expect it to persist &mdash; which is exactly what a deployment decision
+      needs there to be.</p>
+  </section>
+
+  <section class="phase" id="close">
+    <div class="phead"><span class="pnum">08</span><h2>What to do with this</h2></div>
+    <div class="split">
+      <div>
+        <h3>Keep</h3>
+        <ul class="ul">
+          <li><b>The residual decomposition.</b> Sharpe 0.73 → 0.00
+            without it. Worth applying as a feature wherever an alt is being traded.</li>
+          <li><b>The frozen-vs-adaptive comparison.</b> Re-optimising cost
+            0.66 Sharpe. Re-run it before trusting any
+            walk-forward optimisation on a thin trade count.</li>
+          <li><b>The risk layer.</b> 0.0% probability of a 25% drawdown across
+            5,000 resamples.</li>
+        </ul>
+      </div>
+      <div>
+        <h3>Discard</h3>
+        <ul class="ul">
+          <li><b>The reversion leg.</b> Rejected on its own t-test, -0.34.</li>
+          <li><b>Any claim of a deployable edge.</b> p = 0.060, deflated Sharpe
+            36%, and it fails on two of three assets.</li>
+          <li><b>Per-fold parameter search</b> at this trade frequency.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>What would change the answer</h3>
+    <ol class="ul numbered">
+      <li><b>Intraday bars.</b> The binding constraint is 85 trades in six years. Hourly
+        data would raise the sample by roughly 20×, which is what the significance tests actually need.</li>
+      <li><b>A better participation proxy.</b> PAR uses bar volume because that is what a chart
+        gives you. Order-book imbalance, perp funding, or taker-flow ratios measure informed
+        participation far more directly &mdash; and H3's failure to reach significance may be a
+        measurement problem rather than a false hypothesis.</li>
+      <li><b>Cross-sectional construction.</b> Rank the residual across a basket of alts and trade
+        the spread, instead of timing one name. That is the form idiosyncratic momentum takes in the
+        equities literature, and it converts a thin single-asset signal into a wide one.</li>
+    </ol>
+
+    <div class="repro">
+      <h3>Reproduce every number here</h3>
+      <pre class="code"><code>cd research/alpha-lab
+npm install
+npm run research        <span class="cm"># full pipeline → out/report.html + out/results.json</span>
+npm test                <span class="cm"># 27 engine tests, incl. look-ahead safety</span></code></pre>
+      <p class="aside">Runtime 8.5s. The TradingView port is in
+        <span class="mono">research/pine/</span>; it carries the same defaults and the same warning.
+        Generated 2026-08-31 20:59 UTC.</p>
+    </div>
+
+    <p class="disclaimer">Research output, not investment advice. Backtested results are
+      hypothetical and do not represent trading in any account. Daily OHLCV via Alpha Vantage.</p>
+  </section>
+</div>
+<script>
+
+(function(){
+  document.querySelectorAll('.fig').forEach(function(fig){
+    var holder = fig.querySelector('.chart-data');
+    if(!holder) return;
+    var cfg; try{ cfg = JSON.parse(holder.textContent); }catch(e){ return; }
+    var svg = fig.querySelector('svg');
+    var tip = fig.querySelector('.tip');
+    var layer = fig.querySelector('.hoverlayer');
+    var cross = fig.querySelector('.crosshair');
+    var hit = fig.querySelector('.hit');
+    if(!svg || !tip || !hit) return;
+
+    var n = cfg.dates.length;
+    function idxFromEvent(ev){
+      var r = svg.getBoundingClientRect();
+      var sx = (ev.clientX - r.left) / r.width * svg.viewBox.baseVal.width;
+      var f = (sx - cfg.l) / cfg.w;
+      return Math.max(0, Math.min(n - 1, Math.round(f * (n - 1))));
+    }
+    function show(ev){
+      var i = idxFromEvent(ev);
+      var x = cfg.l + (i/(n-1)) * cfg.w;
+      cross.setAttribute('x1', x); cross.setAttribute('x2', x);
+      layer.hidden = false;
+      var rows = cfg.series.map(function(s){
+        var v = s.values[i];
+        var txt = (v === null || v === undefined || isNaN(v)) ? '--'
+          : '$' + Math.round(v).toLocaleString('en-US');
+        return '<div class="tk"><span class="tsw" style="background:var(' + s.token + ')"></span>'
+          + s.name + ' &nbsp;<b>' + txt + '</b></div>';
+      }).join('');
+      tip.innerHTML = '<div class="td">' + cfg.dates[i] + '</div>' + rows;
+      tip.hidden = false;
+      var wrap = fig.querySelector('.chart-wrap').getBoundingClientRect();
+      var px = (x / svg.viewBox.baseVal.width) * wrap.width;
+      var tw = tip.offsetWidth;
+      tip.style.left = Math.max(4, Math.min(wrap.width - tw - 4, px - tw/2)) + 'px';
+      tip.style.top = '8px';
+    }
+    function hide(){ tip.hidden = true; layer.hidden = true; }
+    hit.addEventListener('mousemove', show);
+    hit.addEventListener('mouseleave', hide);
+    hit.addEventListener('touchmove', function(e){ if(e.touches[0]) show(e.touches[0]); }, {passive:true});
+    hit.addEventListener('touchend', hide);
+  });
+})();
+
+</script>

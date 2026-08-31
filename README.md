@@ -148,9 +148,29 @@ yarn dev
 │
 ├── tests/               # Integration tests
 ├── migrations/           # Deployment scripts
+│
+├── research/            # Quantitative research (independent of the dApp)
+│   ├── alpha-lab/       # Backtest + walk-forward + stress-test harness
+│   └── pine/            # TradingView Pine v6 strategy and indicator
+│
 ├── Anchor.toml           # Anchor configuration
 └── README.md             # This file
 ```
+
+## 📈 Alpha Lab
+
+`research/` holds a self-contained quantitative research pipeline and the
+TradingView strategy it produced. It is independent of the Solana program and the
+frontend — it has its own `package.json` and needs nothing from the app workspace.
+
+```bash
+cd research/alpha-lab && npm install
+npm run research   # full pipeline → out/report.html
+npm test           # 27 engine tests, incl. look-ahead safety
+```
+
+See [`research/README.md`](research/README.md) for the strategy, the method, and the
+findings.
 
 ## 🔧 Development
 

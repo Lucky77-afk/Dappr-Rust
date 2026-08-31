@@ -1,0 +1,256 @@
+//@version=6
+// =============================================================================
+// IRM-PG  |  Idiosyncratic Residual Momentum with Participation Gating
+// DAPPR Alpha Lab -- research build. See research/alpha-lab/proposal/IRM-PG.md
+// =============================================================================
+//
+// THE IDEA
+// Altcoins trade as levered Bitcoin. On SOL/USD daily, a rolling 60-bar
+// regression on BTC gives beta ~1.26 and R^2 ~0.48 -- half of every move is
+// just Bitcoin. Every standard indicator (RSI, MACD, breakouts) is computed on
+// that raw series, so it is mostly measuring BTC's momentum wearing an alt's
+// ticker.
+//
+// This strategy regresses the alt on BTC, throws the beta away, and scores only
+// the RESIDUAL -- the part BTC does not explain. It then asks a second question
+// that decides the direction of the trade:
+//
+//   strong residual move + heavy volume  -> informed rotation  -> FOLLOW it
+//   strong residual move + light volume  -> thin-book noise    -> FADE it
+//
+// The same residual reading is a buy or a sell depending on participation.
+// That asymmetry is the strategy; no single-feature system can express it.
+//
+// -----------------------------------------------------------------------------
+// HONEST RESULTS -- read before using
+// -----------------------------------------------------------------------------
+// The offline harness in research/alpha-lab graded this against nine
+// pre-registered gates on SOL/USD daily, 2020-04-09 to 2026-08-30.
+// The verdict was NO-GO (5 of 9 gates passed):
+//
+//   PASS  IS->OOS efficiency 68%          FAIL  OOS Sharpe 0.55 (needed >0.75)
+//   PASS  12/19 walk-forward folds green  FAIL  permutation p = 0.060 (needed <0.05)
+//   PASS  81% of the parameter grid green FAIL  deflated Sharpe 36% (needed >90%)
+//   PASS  P(DD > 25%) = 0.0%              FAIL  works on SOL, NOT on ETH or AVAX
+//   PASS  survives 2x cost shock
+//
+// The mechanism is real (removing the residual step drops Sharpe 0.73 -> 0.00)
+// but it did not generalise to other alts and is not statistically separable
+// from luck at the 5% level. Treat this as a research instrument and a template
+// for the residual-momentum technique -- NOT as a validated trading system.
+// Defaults below are the a-priori values, deliberately NOT optimised.
+// =============================================================================
+
+strategy("IRM-PG | Idiosyncratic Residual Momentum",
+     shorttitle       = "IRM-PG",
+     overlay          = true,
+     initial_capital  = 10000,
+     default_qty_type = strategy.fixed,
+     currency         = currency.USD,
+     commission_type  = strategy.commission.percent,
+     commission_value = 0.06,          // 6 bps per side, matches the harness
+     slippage         = 4,             // ticks; set to your instrument's 4 bps
+     calc_on_every_tick   = false,
+     process_orders_on_close = false,  // fills at the NEXT open -- no look-ahead
+     max_bars_back    = 1000)
+
+// ---------------------------------------------------------------- inputs -----
+grpF = "Factor model"
+factorSym  = input.symbol("BINANCE:BTCUSDT", "Risk factor", group = grpF,
+     tooltip = "The asset whose beta is removed. Use the dominant market factor, normally BTC.")
+betaWindow = input.int(60, "Beta window (W)", minval = 10, maxval = 250, group = grpF,
+     tooltip = "Rolling regression length. 60 = a quarter: stable beta, still tracks regime shifts.")
+
+grpS = "Signal"
+residHorizon = input.int(5,  "Residual horizon (K)", minval = 1, maxval = 60, group = grpS,
+     tooltip = "Bars of residual accumulated into the momentum score. 5 = one week.")
+zWindow      = input.int(90, "Z-score window (Z)",   minval = 20, maxval = 400, group = grpS,
+     tooltip = "Standardisation lookback for both RSS and PAR.")
+rssEntry     = input.float(1.0,  "RSS entry threshold", minval = 0.1, step = 0.05, group = grpS)
+rssExit      = input.float(0.25, "RSS exit band",       minval = 0.0, step = 0.05, group = grpS,
+     tooltip = "Close the position once conviction decays inside this band.")
+parHigh      = input.float(0.5,  "PAR high (follow above)", step = 0.05, group = grpS)
+parLow       = input.float(-0.25,"PAR low (fade below)",    step = 0.05, group = grpS,
+     tooltip = "Between PAR low and high the participation reading is uninformative: stand aside.")
+
+grpM = "Modes"
+useContinuation = input.bool(true,  "Continuation leg (heavy volume -> follow)", group = grpM)
+useReversion    = input.bool(false, "Reversion leg (light volume -> fade)", group = grpM,
+     tooltip = "OFF by default: hypothesis H2 was REJECTED in testing (mean -0.05%/trade, t = -0.34).")
+allowShorts     = input.bool(true,  "Allow shorts", group = grpM)
+
+grpR = "Regime guards"
+maxVolPct  = input.float(0.95, "Max volatility percentile", minval = 0.5, maxval = 1.0, step = 0.01, group = grpR,
+     tooltip = "Stand aside in liquidation cascades: the linear factor model breaks there.")
+maxBetaPct = input.float(0.90, "Max beta-instability percentile", minval = 0.5, maxval = 1.0, step = 0.01, group = grpR,
+     tooltip = "When beta itself is thrashing, the residual is model error, not alpha.")
+regimeLen  = input.int(180, "Regime ranking lookback", minval = 30, group = grpR)
+
+grpX = "Risk"
+atrLen       = input.int(14,   "ATR length", minval = 2, group = grpX)
+atrStop      = input.float(2.5,"Stop (ATR multiples)",  minval = 0.2, step = 0.1, group = grpX)
+atrTrail     = input.float(4.0,"Trail (ATR multiples, 0 = off)", minval = 0.0, step = 0.1, group = grpX)
+maxHoldBars  = input.int(15,   "Max holding period (bars)", minval = 1, group = grpX)
+riskPerTrade = input.float(2.0,"Risk per trade (% of equity)", minval = 0.1, step = 0.1, group = grpX)
+maxLeverage  = input.float(1.0,"Max leverage", minval = 0.1, step = 0.1, group = grpX)
+
+grpV = "Display"
+showPanel = input.bool(true, "Show diagnostics panel", group = grpV)
+showBg    = input.bool(true, "Shade blocked regimes",  group = grpV)
+
+// ------------------------------------------------------- factor returns ------
+// lookahead_off is essential: with lookahead_on this whole strategy would be
+// reading the factor's future and every number below would be fiction.
+factorClose = request.security(factorSym, timeframe.period, close,
+     lookahead = barmerge.lookahead_off)
+
+rAsset = math.log(close / close[1])
+rFact  = math.log(factorClose / nz(factorClose[1], factorClose))
+
+// ------------------------------------------------------ rolling OLS ----------
+// The OLS slope equals correlation * (sd_y / sd_x); the ratio is unaffected by
+// the biased/unbiased convention as long as both use the same one.
+sdA  = ta.stdev(rAsset, betaWindow, false)
+sdF  = ta.stdev(rFact,  betaWindow, false)
+corr = ta.correlation(rAsset, rFact, betaWindow)
+
+beta  = (na(corr) or sdF <= 0) ? na : corr * sdA / sdF
+alpha = na(beta) ? na : ta.sma(rAsset, betaWindow) - beta * ta.sma(rFact, betaWindow)
+r2    = na(corr) ? na : corr * corr
+
+// The residual: what Bitcoin does NOT explain.
+resid = na(beta) ? na : rAsset - alpha - beta * rFact
+
+// ------------------------------------------------------ features -------------
+residSum = math.sum(nz(resid), residHorizon)
+rsMean   = ta.sma(residSum, zWindow)
+rsSd     = ta.stdev(residSum, zWindow, false)
+rss      = rsSd > 0 ? (residSum - rsMean) / rsSd : na
+
+logVol   = volume > 0 ? math.log(volume) : na
+pvMean   = ta.sma(logVol, zWindow)
+pvSd     = ta.stdev(logVol, zWindow, false)
+par      = pvSd > 0 ? (logVol - pvMean) / pvSd : na
+
+// Regime guards, both ranked against their own history (0..1).
+betaInstability = ta.stdev(nz(beta), 20, false)
+betaInstPct     = ta.percentrank(betaInstability, regimeLen) / 100.0
+realizedVol     = ta.stdev(rAsset, 20, false) * math.sqrt(365)
+volPct          = ta.percentrank(realizedVol, regimeLen) / 100.0
+
+atrVal = ta.atr(atrLen)
+
+// ------------------------------------------------------ the decision ---------
+warm     = not na(rss) and not na(par) and not na(atrVal) and atrVal > 0 and bar_index > betaWindow + zWindow
+conviction = warm and math.abs(rss) >= rssEntry
+volOk    = na(volPct)      or volPct      <= maxVolPct
+betaOk   = na(betaInstPct) or betaInstPct <= maxBetaPct
+regimeOk = volOk and betaOk
+
+rssSign  = rss > 0 ? 1 : -1
+
+// Heavy participation -> informed flow -> trade WITH the residual.
+// Light participation -> thin book     -> trade AGAINST it.
+contSig = conviction and regimeOk and useContinuation and par >= parHigh
+revSig  = conviction and regimeOk and useReversion    and par <= parLow
+
+rawDir  = contSig ? rssSign : revSig ? -rssSign : 0
+dir     = (rawDir == -1 and not allowShorts) ? 0 : rawDir
+
+isCont  = contSig and dir != 0
+
+// ------------------------------------------------------ sizing ---------------
+stopDist = atrStop * atrVal
+riskQty  = stopDist > 0 ? (strategy.equity * riskPerTrade / 100.0) / stopDist : 0.0
+capQty   = close > 0 ? (strategy.equity * maxLeverage) / close : 0.0
+qty      = math.min(riskQty, capQty)
+
+// ------------------------------------------------------ execution ------------
+inLong  = strategy.position_size > 0
+inShort = strategy.position_size < 0
+flat    = strategy.position_size == 0
+
+var float entryStop  = na
+var float trailLevel = na
+var int   entryBar   = na
+
+if flat and dir != 0 and qty > 0 and barstate.isconfirmed
+    // Orders placed on this close fill at the NEXT bar's open.
+    if dir == 1
+        strategy.entry("L", strategy.long, qty = qty, comment = isCont ? "cont" : "rev")
+    else
+        strategy.entry("S", strategy.short, qty = qty, comment = isCont ? "cont" : "rev")
+
+// Latch the risk levels on the bar the position actually opens.
+if not flat and na(entryBar)
+    entryBar   := bar_index
+    entryStop  := inLong ? strategy.position_avg_price - stopDist
+                         : strategy.position_avg_price + stopDist
+    trailLevel := na
+
+if flat
+    entryBar   := na
+    entryStop  := na
+    trailLevel := na
+
+// Ratchet the trail; it only ever tightens, and only counts once it beats the stop.
+if not flat and atrTrail > 0 and not na(atrVal)
+    candidate = inLong ? close - atrTrail * atrVal : close + atrTrail * atrVal
+    trailLevel := na(trailLevel) ? candidate
+         : (inLong ? math.max(trailLevel, candidate) : math.min(trailLevel, candidate))
+
+effStop = na(entryStop) ? na
+     : na(trailLevel) ? entryStop
+     : (inLong ? math.max(entryStop, trailLevel) : math.min(entryStop, trailLevel))
+
+if not flat and not na(effStop)
+    strategy.exit("X-L", from_entry = "L", stop = effStop)
+    strategy.exit("X-S", from_entry = "S", stop = effStop)
+
+// Discretionary exits: conviction decayed, signal flipped, or held too long.
+decayed = warm and math.abs(rss) < rssExit
+flipped = dir != 0 and ((inLong and dir == -1) or (inShort and dir == 1))
+timeout = not na(entryBar) and (bar_index - entryBar) >= maxHoldBars
+
+if not flat and (decayed or flipped or timeout)
+    strategy.close_all(comment = timeout ? "time" : decayed ? "decay" : "flip")
+
+// ------------------------------------------------------ visuals --------------
+blocked = warm and math.abs(rss) >= rssEntry and not regimeOk
+bgcolor(showBg and blocked ? color.new(color.red, 90) : na, title = "Regime blocked")
+bgcolor(showBg and conviction and regimeOk and dir == 0 ? color.new(color.gray, 92) : na,
+     title = "Participation dead zone")
+
+plotshape(contSig and dir ==  1 and flat, title = "Long continuation",
+     style = shape.triangleup,   location = location.belowbar, color = color.new(color.teal, 0),   size = size.tiny)
+plotshape(contSig and dir == -1 and flat, title = "Short continuation",
+     style = shape.triangledown, location = location.abovebar, color = color.new(color.maroon, 0), size = size.tiny)
+plotshape(revSig  and dir ==  1 and flat, title = "Long reversion",
+     style = shape.circle, location = location.belowbar, color = color.new(color.blue, 0),   size = size.tiny)
+plotshape(revSig  and dir == -1 and flat, title = "Short reversion",
+     style = shape.circle, location = location.abovebar, color = color.new(color.orange, 0), size = size.tiny)
+
+plot(not flat ? effStop : na, title = "Active stop", color = color.new(color.red, 30), style = plot.style_linebr)
+
+if showPanel and barstate.islast
+    var table t = table.new(position.top_right, 2, 7, border_width = 1)
+    table.cell(t, 0, 0, "IRM-PG", bgcolor = color.new(color.blue, 60), text_color = color.white, text_size = size.small)
+    table.cell(t, 1, 0, "research build", bgcolor = color.new(color.blue, 60), text_color = color.white, text_size = size.small)
+    table.cell(t, 0, 1, "Beta vs factor", text_size = size.small)
+    table.cell(t, 1, 1, str.tostring(beta, "#.##"), text_size = size.small)
+    table.cell(t, 0, 2, "R² (factor explains)", text_size = size.small)
+    table.cell(t, 1, 2, str.tostring(r2 * 100, "#.#") + "%", text_size = size.small)
+    table.cell(t, 0, 3, "RSS (residual z)", text_size = size.small)
+    table.cell(t, 1, 3, str.tostring(rss, "#.##"),
+         text_color = math.abs(nz(rss)) >= rssEntry ? color.teal : color.gray, text_size = size.small)
+    table.cell(t, 0, 4, "PAR (participation z)", text_size = size.small)
+    table.cell(t, 1, 4, str.tostring(par, "#.##"), text_size = size.small)
+    table.cell(t, 0, 5, "Regime", text_size = size.small)
+    table.cell(t, 1, 5, regimeOk ? "OK" : (volOk ? "beta unstable" : "vol extreme"),
+         text_color = regimeOk ? color.teal : color.red, text_size = size.small)
+    table.cell(t, 0, 6, "Signal", text_size = size.small)
+    table.cell(t, 1, 6, dir == 0 ? "flat" : (dir == 1 ? "LONG " : "SHORT ") + (isCont ? "cont" : "rev"), text_size = size.small)
+
+alertcondition(contSig and dir ==  1, "IRM-PG long continuation",  "IRM-PG: residual strength on heavy participation - LONG")
+alertcondition(contSig and dir == -1, "IRM-PG short continuation", "IRM-PG: residual weakness on heavy participation - SHORT")
+alertcondition(revSig, "IRM-PG reversion", "IRM-PG: residual move on thin participation - FADE")

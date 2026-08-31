@@ -1,0 +1,88 @@
+//@version=6
+// =============================================================================
+// IRM-PG Signal Scope  |  companion indicator to IRM-PG-strategy.pine
+// DAPPR Alpha Lab
+// =============================================================================
+//
+// Plots the two features the strategy actually trades on, so you can see WHY a
+// bar did or did not produce a signal:
+//
+//   RSS -- residual strength: the alt's move after its BTC beta is removed,
+//          standardised. This is the part conventional indicators cannot see.
+//   PAR -- participation: standardised log volume. It decides whether a given
+//          RSS reading is followed or faded.
+//
+// The background shading marks the four states: follow, fade, dead zone
+// (participation uninformative) and regime block.
+// =============================================================================
+
+indicator("IRM-PG Signal Scope", shorttitle = "IRM-PG Scope", overlay = false, max_bars_back = 1000)
+
+factorSym    = input.symbol("BINANCE:BTCUSDT", "Risk factor")
+betaWindow   = input.int(60, "Beta window (W)", minval = 10)
+residHorizon = input.int(5,  "Residual horizon (K)", minval = 1)
+zWindow      = input.int(90, "Z-score window (Z)", minval = 20)
+rssEntry     = input.float(1.0,  "RSS entry threshold", step = 0.05)
+parHigh      = input.float(0.5,  "PAR high (follow)", step = 0.05)
+parLow       = input.float(-0.25,"PAR low (fade)",    step = 0.05)
+maxVolPct    = input.float(0.95, "Max volatility percentile", step = 0.01)
+maxBetaPct   = input.float(0.90, "Max beta-instability percentile", step = 0.01)
+regimeLen    = input.int(180, "Regime ranking lookback", minval = 30)
+showRaw      = input.bool(true, "Overlay raw-return z-score (the contaminated signal)")
+
+factorClose = request.security(factorSym, timeframe.period, close, lookahead = barmerge.lookahead_off)
+
+rAsset = math.log(close / close[1])
+rFact  = math.log(factorClose / nz(factorClose[1], factorClose))
+
+sdA  = ta.stdev(rAsset, betaWindow, false)
+sdF  = ta.stdev(rFact,  betaWindow, false)
+corr = ta.correlation(rAsset, rFact, betaWindow)
+
+beta  = (na(corr) or sdF <= 0) ? na : corr * sdA / sdF
+alpha = na(beta) ? na : ta.sma(rAsset, betaWindow) - beta * ta.sma(rFact, betaWindow)
+resid = na(beta) ? na : rAsset - alpha - beta * rFact
+
+residSum = math.sum(nz(resid), residHorizon)
+rsSd     = ta.stdev(residSum, zWindow, false)
+rss      = rsSd > 0 ? (residSum - ta.sma(residSum, zWindow)) / rsSd : na
+
+logVol = volume > 0 ? math.log(volume) : na
+pvSd   = ta.stdev(logVol, zWindow, false)
+par    = pvSd > 0 ? (logVol - ta.sma(logVol, zWindow)) / pvSd : na
+
+// The control: the same score computed on RAW returns, i.e. what a conventional
+// momentum indicator sees. In the offline study this variant scored Sharpe 0.00
+// against 0.73 for the residual version.
+rawSum = math.sum(nz(rAsset), residHorizon)
+rawSd  = ta.stdev(rawSum, zWindow, false)
+rawZ   = rawSd > 0 ? (rawSum - ta.sma(rawSum, zWindow)) / rawSd : na
+
+betaInstPct = ta.percentrank(ta.stdev(nz(beta), 20, false), regimeLen) / 100.0
+volPct      = ta.percentrank(ta.stdev(rAsset, 20, false) * math.sqrt(365), regimeLen) / 100.0
+regimeOk    = (na(volPct) or volPct <= maxVolPct) and (na(betaInstPct) or betaInstPct <= maxBetaPct)
+
+conviction = not na(rss) and math.abs(rss) >= rssEntry
+follow = conviction and regimeOk and not na(par) and par >= parHigh
+fade   = conviction and regimeOk and not na(par) and par <= parLow
+dead   = conviction and regimeOk and not follow and not fade
+block  = conviction and not regimeOk
+
+plot(rss, "RSS (residual z)", color = color.new(color.teal, 0), linewidth = 2)
+plot(par, "PAR (participation z)", color = color.new(color.orange, 20), linewidth = 1)
+plot(showRaw ? rawZ : na, "Raw-return z (contaminated)", color = color.new(color.gray, 40), style = plot.style_line)
+
+hline(0, "Zero", color = color.new(color.gray, 60))
+hline(rssEntry,  "RSS +entry", color = color.new(color.teal, 50), linestyle = hline.style_dashed)
+hline(-rssEntry, "RSS -entry", color = color.new(color.teal, 50), linestyle = hline.style_dashed)
+hline(parHigh, "PAR follow", color = color.new(color.orange, 60), linestyle = hline.style_dotted)
+hline(parLow,  "PAR fade",   color = color.new(color.orange, 60), linestyle = hline.style_dotted)
+
+bgcolor(follow ? color.new(color.teal, 85)
+     : fade   ? color.new(color.orange, 85)
+     : dead   ? color.new(color.gray, 92)
+     : block  ? color.new(color.red, 88) : na, title = "Signal state")
+
+plotshape(follow and rss > 0, "Follow long",  style = shape.triangleup,   location = location.bottom, color = color.teal,   size = size.tiny)
+plotshape(follow and rss < 0, "Follow short", style = shape.triangledown, location = location.top,    color = color.maroon, size = size.tiny)
+plotshape(fade, "Fade", style = shape.circle, location = location.bottom, color = color.orange, size = size.tiny)
