@@ -1,0 +1,366 @@
+//@version=6
+// =============================================================================
+// GAMMA RENT  |  Nifty option-buying strategy
+// DAPPR Alpha Lab -- research build. See research/alpha-lab/proposal/GAMMA-RENT.md
+// =============================================================================
+//
+// THE IDEA
+// An option buyer pays theta by the calendar and gets paid only for variance
+// that actually arrives. Because premium is priced off implied volatility, the
+// real question is never "will Nifty move?" but:
+//
+//        does the move DELIVERED exceed the RENT PAID for the right to it?
+//
+// On 17 years of Nifty weekly data the next-week move runs ~1.12x the breakeven
+// after a quiet stretch and ~0.72x after a violent one -- while the ABSOLUTE
+// move runs the other way (1.30% vs 1.89%). A futures trader reads the absolute
+// move and buys volatility after violence. An option buyer must read the ratio
+// and buy after calm. That inversion is the whole strategy.
+//
+// Buying an ATM weekly straddle EVERY week for 17 years returned -3.7% per
+// trade. Gating on compressed volatility turned that to +12.3%; inverting the
+// gate lost 35.2% at t = -5.49. A random buyer at matched frequency was beaten
+// at p = 0.003, and it held out of sample at +12.9%, 7/9 folds positive.
+//
+// -----------------------------------------------------------------------------
+// READ THIS BEFORE YOU READ THE STRATEGY TESTER
+// -----------------------------------------------------------------------------
+// Pine can only hold a position in the CHART'S symbol. A long straddle pays
+// |S_expiry - K| - premium, which is CONVEX and cannot be expressed as a
+// directional position in the index. So this script reports TWO different
+// P&L streams, and they are not the same instrument:
+//
+//   1. STRATEGY TESTER  -> the DELTA REPLICATION, traded on the chart symbol.
+//      While a straddle window is open the script holds +1 unit above the
+//      strike and -1 unit below it, flipping as the market crosses. That is a
+//      real, executable index/futures strategy which synthesises |S - K|. It
+//      pays NO option premium and instead pays WHIPSAW every time price
+//      recrosses the strike. Every number in the Strategy Tester is real and
+//      refers to this.
+//
+//   2. THE PANEL (top right) -> the ACTUAL STRADDLE, priced with Black-Scholes
+//      off live India VIX and charged the full NSE cost stack, in whole lots.
+//      This is the option trade the research validated.
+//
+// Comparing the two is the point: the premium is what you pay for NOT having to
+// be right about direction, and the whipsaw is what you pay instead if you
+// replicate it yourself. Which is cheaper varies by week, and both are shown.
+//
+// The delta replication needs bars INSIDE the holding window to work, so use a
+// DAILY chart (the defaults). On a weekly chart with holdBars = 1 there is no
+// intraperiod bar, the replication degenerates, and only the panel is
+// meaningful.
+//
+// -----------------------------------------------------------------------------
+// HONEST STATUS -- CONDITIONAL GO, 8 of 10 pre-registered gates
+// -----------------------------------------------------------------------------
+//   PASS  +12.3%/trade gated        FAIL  t = 1.45 (right-skewed payoff; the
+//   PASS  gate flips the sign             permutation test at p=0.003 is the
+//   PASS  rent ratio monotonic            better read for this payoff shape)
+//   PASS  OOS +12.9%, 7/9 folds      FAIL  dies at a 12% IV floor
+//   PASS  beats random entry p=0.003
+//   PASS  breakeven IV 1.42x realised
+//   PASS  survives 4x slippage
+//
+// The margin is THIN: the study already paid 1.35x against a 1.42x breakeven.
+// The IV gate below checks that live, which is the whole reason this script
+// exists.
+//
+// -----------------------------------------------------------------------------
+// A NOTE ON THE TWO EXTRA GATES
+// -----------------------------------------------------------------------------
+// The research strategy used ONE gate: realised vol in its bottom quintile.
+// This script ships two more, and they are not cosmetic. Measured on the study
+// data with MODELLED implied vol, the IV/RV gate refuses about a third of the
+// compressed weeks -- because the 10% implied floor makes IV/RV climb to ~1.69x
+// in the very quietest stretches, so the deepest compression is also where you
+// are overpaying most. The weeks it refuses averaged +5.7% (t = 0.52) against
+// +15.5% (t = 1.95) for the weeks it keeps.
+//
+// Do NOT read that as the gate improving the edge: the 1.42 threshold was
+// measured on the same data, so filtering with it there is circular. It is
+// shipped because against a LIVE VIX feed it is the only thing standing between
+// you and buying a straddle at a price the research says loses money.
+//
+// The rent gate is redundant while IV is modelled (the rent ratio is then almost
+// a function of IV/RV). The two decouple once IV comes from the live feed, which
+// is why both exist and both are switchable.
+//
+// Research tool, not a signal service. Option buyers can lose 100% of premium.
+// =============================================================================
+
+strategy("Gamma Rent | Nifty option buying",
+     shorttitle              = "GAMMA RENT",
+     overlay                 = true,
+     initial_capital         = 1000000,          // 10 lakh
+     default_qty_type        = strategy.fixed,
+     default_qty_value       = 1,
+     currency                = currency.NONE,    // chart is in INR already
+     commission_type         = strategy.commission.percent,
+     commission_value        = 0.01,             // index futures, per side
+     slippage                = 2,
+     calc_on_every_tick      = false,
+     process_orders_on_close = false,            // fills at the NEXT open
+     max_bars_back           = 2000)
+
+// ---------------------------------------------------------------- inputs -----
+grpV = "Volatility gate"
+volLen  = input.int(40,  "Realised-vol lookback (bars)", minval = 3, group = grpV,
+     tooltip = "40 sessions on a DAILY chart ~ the 8 weeks validated in the study. Use 8 on a weekly chart.")
+rankLen = input.int(500, "Percentile ranking lookback", minval = 20, group = grpV,
+     tooltip = "500 sessions ~ two years. Use 104 on a weekly chart.")
+gatePct = input.float(0.20, "Enter at or below this volatility percentile",
+     minval = 0.01, maxval = 1.0, step = 0.01, group = grpV)
+
+grpI = "Implied volatility"
+useVix    = input.bool(true, "Use live India VIX", group = grpI,
+     tooltip = "OFF falls back to the study's model: IV = max(floor, multiple x realised vol).")
+vixSym    = input.symbol("NSE:INDIAVIX", "Implied-vol source", group = grpI)
+termAdj   = input.float(1.00, "Term-structure adjustment", minval = 0.5, maxval = 2.0, step = 0.01,
+     group = grpI,
+     tooltip = "India VIX is a 30-DAY measure; a weekly option trades its own point on the curve. Raise above 1.0 if your weekly ATM IV routinely prints above VIX.")
+ivMult    = input.float(1.15, "Model IV multiple (fallback)", minval = 0.5, step = 0.05, group = grpI)
+ivFloorIn = input.float(10.0, "Model IV floor %, (fallback)", minval = 0.0, step = 0.5, group = grpI)
+
+grpB = "Breakeven gate"
+useIvGate = input.bool(true, "Require IV below breakeven", group = grpB,
+     tooltip = "The gate the offline study could not test, because no India VIX series was reachable. It is the one that decides whether this is live.")
+maxIvRv   = input.float(1.42, "Max IV / realised vol", minval = 0.5, step = 0.01, group = grpB,
+     tooltip = "Measured breakeven from the 17-year study. Above this the edge was negative.")
+useRentGate = input.bool(true, "Require expected move to clear the rent", group = grpB)
+
+grpT = "Trade"
+holdBars  = input.int(5, "Bars held to expiry", minval = 1, group = grpT,
+     tooltip = "5 sessions = one week on a daily chart. Set 1 on a weekly chart.")
+barsPerYr = input.int(252, "Bars per year", minval = 1, group = grpT,
+     tooltip = "252 for daily, 52 for weekly.")
+lotSize   = input.int(75, "Lot size", minval = 1, group = grpT)
+riskPct   = input.float(2.0, "Premium outlay per trade (% of capital)", minval = 0.1, step = 0.1, group = grpT)
+replicate = input.bool(true, "Trade the delta replication on this chart", group = grpT,
+     tooltip = "ON places real orders in the chart symbol so the Strategy Tester is populated. OFF leaves the Tester empty and reports the straddle in the panel only.")
+
+grpC = "Option costs (NSE retail)"
+brokPerOrder = input.float(20,    "Brokerage per order",            minval = 0, group = grpC)
+sttSell      = input.float(0.10,  "STT on premium sold, %",         minval = 0, step = 0.01, group = grpC)
+sttExercise  = input.float(0.125, "STT on exercise, % of intrinsic", minval = 0, step = 0.005, group = grpC,
+     tooltip = "The charge most backtests miss. A straddle held to expiry ALWAYS has one in-the-money leg, and this is levied on intrinsic value, not premium.")
+exchTxn      = input.float(0.035, "Exchange transaction, %",        minval = 0, step = 0.001, group = grpC)
+gstPct       = input.float(18,    "GST on brokerage+exchange, %",   minval = 0, step = 1, group = grpC)
+stampPct     = input.float(0.003, "Stamp duty on buy, %",           minval = 0, step = 0.001, group = grpC)
+slipPct      = input.float(0.5,   "Slippage per side, % of premium", minval = 0, step = 0.1, group = grpC)
+
+grpD = "Display"
+showPanel = input.bool(true, "Show panel", group = grpD)
+showZones = input.bool(true, "Shade the holding window", group = grpD)
+
+// ------------------------------------------------------- realised vol --------
+ret   = math.log(close / close[1])
+rvBar = ta.stdev(ret, volLen, false)
+rv    = rvBar * math.sqrt(barsPerYr)                 // annualised fraction
+rvPct = ta.percentrank(rv, rankLen) / 100.0
+
+// ------------------------------------------------------- implied vol ---------
+vixRaw  = request.security(vixSym, timeframe.period, close, lookahead = barmerge.lookahead_off)
+ivLive  = na(vixRaw) ? na : (vixRaw / 100.0) * termAdj
+ivModel = math.max(ivFloorIn / 100.0, ivMult * rv)
+liveOk  = useVix and not na(ivLive) and ivLive > 0
+iv      = liveOk ? ivLive : ivModel
+ivRv    = rv > 0 ? iv / rv : na
+
+// ------------------------------------------------------- the rent -----------
+// ATM straddle premium ~ sqrt(2/pi) * S * iv * sqrt(T). Checked against the
+// exact Black-Scholes price in the offline harness: 386.7 vs 387.3 at
+// S=25000, iv=14%, T=7/365 -- a 0.15% difference, immaterial here.
+tYears        = holdBars / math.max(1, barsPerYr)
+breakevenFrac = 0.7978845608 * iv * math.sqrt(tYears)
+premiumPts    = breakevenFrac * close
+
+// What the study says to expect, given where volatility sits right now:
+// the bottom quintile delivered ~1.21x trailing vol, the top ~0.80x.
+expectedMult = rvPct <= 0.2 ? 1.21 : rvPct <= 0.4 ? 1.10 : rvPct <= 0.6 ? 1.02 : rvPct <= 0.8 ? 0.95 : 0.80
+expectedFrac = expectedMult * rvBar * math.sqrt(holdBars)
+rentRatio    = breakevenFrac > 0 ? expectedFrac / breakevenFrac : na
+
+// ------------------------------------------------------- the three gates -----
+warm     = bar_index > volLen + rankLen and not na(rv) and not na(iv) and rv > 0
+gateCalm = warm and rvPct <= gatePct
+gatePx   = warm and (not useIvGate or (not na(ivRv) and ivRv <= maxIvRv))
+gateRent = warm and (not useRentGate or (not na(rentRatio) and rentRatio > 1))
+buyOk    = gateCalm and gatePx and gateRent
+
+// ------------------------------------------------------- straddle state -----
+INIT_CAP = 1000000.0          // must match initial_capital above
+
+var float strike     = na
+var int   expiryBar  = na
+var float entryPrem  = na     // premium per unit, in index points
+var int   lots       = 0
+var float capital    = INIT_CAP
+
+// Realised straddle statistics, kept independently of the Strategy Tester.
+var int   nTrades   = 0
+var int   nWins     = 0
+var float sumRet    = 0.0     // sum of return-on-premium
+var float grossWin  = 0.0
+var float grossLoss = 0.0
+var float peakCap   = INIT_CAP
+var float maxDD     = 0.0
+var float feesPaid  = 0.0
+
+inWindow = not na(expiryBar) and bar_index < expiryBar
+isExpiry = not na(expiryBar) and bar_index == expiryBar
+
+// ---- entry -----------------------------------------------------------------
+if buyOk and na(expiryBar) and barstate.isconfirmed
+    prem   = premiumPts
+    budget = capital * riskPct / 100.0
+    perLot = prem * lotSize
+    l      = perLot > 0 ? int(math.floor(budget / perLot)) : 0
+    if l >= 1
+        strike    := close
+        entryPrem := prem
+        lots      := l
+        expiryBar := bar_index + holdBars
+        qty        = l * lotSize
+        turnover   = prem * qty
+        // Buy side: brokerage on two legs, exchange, stamp, slippage. No STT.
+        brok  = brokPerOrder * 2
+        exch  = turnover * exchTxn / 100.0
+        stamp = turnover * stampPct / 100.0
+        slip  = turnover * slipPct / 100.0
+        gst   = (brok + exch) * gstPct / 100.0
+        cost  = brok + exch + stamp + slip + gst
+        capital  := capital - turnover - cost
+        feesPaid := feesPaid + cost
+
+// ------------------------------------------------------- delta replication ---
+// Synthesises |S - K| by holding +1 above the strike and -1 below it. This is
+// the part the Strategy Tester measures. It pays no premium and pays whipsaw
+// instead, so it is a DIFFERENT trade from the straddle reported in the panel.
+//
+// This runs BEFORE settlement on purpose: settlement clears `strike` and `lots`,
+// so a replication placed after it would read na on the expiry bar and hold the
+// position one bar too long.
+if replicate
+    if isExpiry and strategy.position_size != 0
+        strategy.close_all(comment = "expiry")
+    else if inWindow and not na(strike) and lots > 0
+        // On the entry bar close IS the strike, so there is no side to take.
+        // Treating that tie as flat avoids a guaranteed opening whipsaw.
+        want = close > strike ? 1 : close < strike ? -1 : 0
+        if want == 1 and strategy.position_size <= 0
+            strategy.entry("REP-L", strategy.long, qty = lots * lotSize, comment = "above K")
+        if want == -1 and strategy.position_size >= 0
+            strategy.entry("REP-S", strategy.short, qty = lots * lotSize, comment = "below K")
+else if strategy.position_size != 0
+    // Replication was switched off mid-chart; do not strand an open position.
+    strategy.close_all(comment = "replication off")
+
+// ---- settlement ------------------------------------------------------------
+if isExpiry
+    qty        = lots * lotSize
+    intrinsic  = math.abs(close - strike)          // the ITM leg's value
+    turnover   = entryPrem * qty
+    // Auto-exercise: STT is charged on INTRINSIC, not premium. It attracts no
+    // GST, and exercise carries no brokerage, exchange fee or slippage.
+    exCost  = intrinsic * qty * sttExercise / 100.0
+    proceeds = intrinsic * qty
+    pnl      = proceeds - turnover - exCost
+    capital  := capital + proceeds - exCost
+    feesPaid := feesPaid + exCost
+
+    nTrades := nTrades + 1
+    r        = turnover > 0 ? pnl / turnover : 0.0
+    sumRet  := sumRet + r
+    if pnl > 0
+        nWins    := nWins + 1
+        grossWin := grossWin + pnl
+    else
+        grossLoss := grossLoss + math.abs(pnl)
+
+    peakCap := math.max(peakCap, capital)
+    dd       = peakCap > 0 ? capital / peakCap - 1.0 : 0.0
+    maxDD   := math.min(maxDD, dd)
+
+    strike    := na
+    expiryBar := na
+    entryPrem := na
+    lots      := 0
+
+// ------------------------------------------------------- visuals ------------
+bgcolor(showZones and (inWindow or isExpiry) ? color.new(color.teal, 90)
+     : showZones and gateCalm and not gatePx ? color.new(color.orange, 90) : na,
+     title = "State")
+
+plot(not na(strike) ? strike : na, "Strike", color = color.new(color.teal, 20),
+     style = plot.style_linebr, linewidth = 2)
+
+plotshape(buyOk and na(expiryBar)[1] and not na(expiryBar), "Straddle bought",
+     style = shape.triangleup, location = location.belowbar,
+     color = color.new(color.teal, 0), size = size.small, text = "STR")
+
+alertcondition(buyOk and na(expiryBar), "Gamma Rent: buy straddle",
+     "Nifty Gamma Rent: vol compressed AND implied vol below breakeven - long ATM straddle")
+alertcondition(gateCalm and not gatePx, "Gamma Rent: calm but option too rich",
+     "Nifty Gamma Rent: vol compressed but IV/RV above breakeven - stand aside")
+
+// ------------------------------------------------------- panel --------------
+if showPanel and barstate.islast
+    var table t = table.new(position.top_right, 2, 15, border_width = 1)
+    ok  = color.new(color.teal, 0)
+    bad = color.new(color.maroon, 0)
+    dim = color.new(color.gray, 0)
+
+    table.cell(t, 0, 0, "GAMMA RENT", bgcolor = color.new(color.blue, 55),
+         text_color = color.white, text_size = size.small)
+    table.cell(t, 1, 0, liveOk ? "live India VIX" : "modelled IV",
+         bgcolor = color.new(color.blue, 55), text_color = color.white, text_size = size.small)
+
+    table.cell(t, 0, 1, "Realised vol", text_size = size.tiny)
+    table.cell(t, 1, 1, str.tostring(rv * 100, "#.#") + "%", text_size = size.tiny)
+    table.cell(t, 0, 2, "Vol percentile", text_size = size.tiny)
+    table.cell(t, 1, 2, str.tostring(rvPct * 100, "#") + "%  (gate " + str.tostring(gatePct * 100, "#") + ")",
+         text_size = size.tiny, text_color = gateCalm ? ok : dim)
+    table.cell(t, 0, 3, "Implied vol", text_size = size.tiny)
+    table.cell(t, 1, 3, str.tostring(iv * 100, "#.#") + "%", text_size = size.tiny)
+    table.cell(t, 0, 4, "IV / realised", text_size = size.tiny)
+    table.cell(t, 1, 4, str.tostring(ivRv, "#.##") + "  (max " + str.tostring(maxIvRv, "#.##") + ")",
+         text_size = size.tiny, text_color = gatePx ? ok : bad)
+    table.cell(t, 0, 5, "Breakeven move", text_size = size.tiny)
+    table.cell(t, 1, 5, str.tostring(breakevenFrac * 100, "#.##") + "%  (" +
+         str.tostring(premiumPts, "#") + " pts)", text_size = size.tiny)
+    table.cell(t, 0, 6, "Rent ratio", text_size = size.tiny)
+    table.cell(t, 1, 6, str.tostring(rentRatio, "#.##"), text_size = size.tiny,
+         text_color = gateRent ? ok : bad)
+
+    table.cell(t, 0, 7, "SIGNAL", bgcolor = color.new(color.gray, 80), text_size = size.tiny)
+    table.cell(t, 1, 7,
+         not na(expiryBar) ? "holding to expiry"
+         : buyOk ? "BUY STRADDLE"
+         : not gateCalm ? "wait - vol not compressed"
+         : not gatePx ? "skip - option too rich"
+         : "skip - rent not covered",
+         text_size = size.tiny, text_color = buyOk or not na(expiryBar) ? ok : bad,
+         bgcolor = color.new(color.gray, 80))
+
+    table.cell(t, 0, 8, "STRADDLE P&L", bgcolor = color.new(color.blue, 80), text_size = size.tiny)
+    table.cell(t, 1, 8, "(the option trade)", bgcolor = color.new(color.blue, 80), text_size = size.tiny)
+    table.cell(t, 0, 9, "Trades", text_size = size.tiny)
+    table.cell(t, 1, 9, str.tostring(nTrades), text_size = size.tiny)
+    table.cell(t, 0, 10, "Win rate", text_size = size.tiny)
+    table.cell(t, 1, 10, nTrades > 0 ? str.tostring(nWins * 100.0 / nTrades, "#") + "%" : "--",
+         text_size = size.tiny)
+    table.cell(t, 0, 11, "Avg return on premium", text_size = size.tiny)
+    table.cell(t, 1, 11, nTrades > 0 ? str.tostring(sumRet * 100.0 / nTrades, "#.#") + "%" : "--",
+         text_size = size.tiny, text_color = sumRet > 0 ? ok : bad)
+    table.cell(t, 0, 12, "Profit factor", text_size = size.tiny)
+    table.cell(t, 1, 12, grossLoss > 0 ? str.tostring(grossWin / grossLoss, "#.##") : "--",
+         text_size = size.tiny)
+    table.cell(t, 0, 13, "Net / max DD", text_size = size.tiny)
+    table.cell(t, 1, 13, str.tostring((capital - INIT_CAP) / 100000.0, "#.##") + "L  /  " +
+         str.tostring(maxDD * 100, "#.#") + "%", text_size = size.tiny,
+         text_color = capital >= INIT_CAP ? ok : bad)
+    table.cell(t, 0, 14, "Costs paid", text_size = size.tiny)
+    table.cell(t, 1, 14, str.tostring(feesPaid / 1000.0, "#.#") + "k  " +
+         (replicate ? "| Tester = replication" : "| Tester off"),
+         text_size = size.tiny, text_color = dim)
